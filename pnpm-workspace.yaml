@@ -1,0 +1,4 @@
+allowBuilds:
+  electron: true
+  # 只服务 Squirrel.Windows 目标；本项目产物为 zip/tar.gz，不需要它的 install 脚本。
+  electron-winstaller: false

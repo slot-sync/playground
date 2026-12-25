@@ -1,0 +1,44 @@
+# SlotSync Playground
+
+SlotSync SDK（`@slot-sync/slotsyncjs`）的可视化演练台：独立静态站点 + Electron 壳，用来演示 SDK 能力。
+
+## 运行
+
+依赖：Node.js + pnpm（版本由 `package.json` 的 `packageManager` 锁定）。
+
+```bash
+pnpm install
+pnpm electron:dev         # 先 vite build，再用 Electron 打开（内嵌 127.0.0.1:4173 静态服务）
+```
+
+其他脚本（`pnpm` + 脚本名，等价于 `pnpm run <脚本>`）：
+
+| 命令 | 说明 |
+|---|---|
+| `pnpm dev` | 纯浏览器开发模式（Vite，端口 5174） |
+| `pnpm build` | 构建静态产物到 `dist/`（可部署到任意静态托管） |
+| `pnpm preview` | 预览构建产物（端口 5174） |
+| `pnpm electron:start` | 用 Electron 打开已有 `dist/`（需先 build） |
+| `pnpm dist` | 先 `vite build`，再用 electron-builder 打当前平台的免安装包到 `release/` |
+| `pnpm check` | `svelte-check` 类型检查 |
+| `pnpm lint` | ESLint |
+
+Electron 壳的行为：主进程在 `127.0.0.1` 探测端口起本地静态服务器（起始端口可用环境变量 `PLAYGROUND_PORT` 覆盖；被占时顺延到下一个空闲端口），`BrowserWindow` 只加载自己 bind 成功的那个地址，实际 origin 显示在窗口标题与启动日志里。这样页面 origin 是合法的 loopback http，动态注册的 `redirect_uri`、localStorage/IndexedDB、PKCE 回跳都能正常工作。壳带单实例锁：重复启动会聚焦已有窗口并退出。
+
+## 打包与 CI
+
+产物为免安装压缩包（win `zip` / linux `tar.gz` / mac `zip`）未签名。
+
+CI 在 `.github/workflows/desktop.yml`，matrix 覆盖 5 个目标：win x64 / win arm64 / mac arm64 / linux x64 / linux arm64。每个目标在对应 runner 上 `pnpm install` → `pnpm build` → `electron-builder`，产物以 `playground-<platform>-<arch>` 名字上传为 artifact。
+
+## 网关前置
+
+- 动态注册端点开启：`slotsync.oauth.registration.enabled=true`（默认开启）。
+- `redirect_uri` 即页面 origin 根路径；loopback http 属于动态注册的合法例外。
+- 页面 origin 变化（端口顺延）会改变 `redirect_uri`，SDK 会按新 scope 重新动态注册 client（网关确认页需重新点同意）。
+
+## 使用
+
+1. 打开页面，填网关地址与 cid（应用命名空间），点「登录 / 授权」。
+2. 首次登录会自动动态注册 public client，跳转网关 WebUI 登录/确认后回跳，SDK 换取 token。
+3. 登录后可见实验面板与操作日志。
