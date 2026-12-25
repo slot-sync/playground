@@ -31,6 +31,8 @@ Electron 壳的行为：主进程在 `127.0.0.1` 探测端口起本地静态服�
 
 CI 在 `.github/workflows/desktop.yml`，matrix 覆盖 5 个目标：win x64 / win arm64 / mac arm64 / linux x64 / linux arm64。每个目标在对应 runner 上 `pnpm install` → `pnpm build` → `electron-builder`，产物以 `playground-<platform>-<arch>` 名字上传为 artifact。
 
+Web 站点部署在 `.github/workflows/pages.yml`：`main` 分支 push（或手动触发）跑 `pnpm build` 后用官方 `actions/deploy-pages` 发布到 GitHub Pages（`base: './'` 为相对路径，可直接挂项目子路径，无需额外配置）。需先在仓库 Settings → Pages → Build and deployment → Source 选 **GitHub Actions**，否则 deploy 作业会因 Pages 未启用而失败。
+
 ## 网关前置
 
 - 动态注册端点开启：`slotsync.oauth.registration.enabled=true`（默认开启）。
