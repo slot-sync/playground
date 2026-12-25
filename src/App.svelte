@@ -4,6 +4,7 @@
   import ValuePanel from './views/ValuePanel.svelte';
   import SubscribePanel from './views/SubscribePanel.svelte';
   import ConcurrencyPanel from './views/ConcurrencyPanel.svelte';
+  import CachePanel from './views/CachePanel.svelte';
   import PolicyPanel from './views/PolicyPanel.svelte';
   import LogPanel from './views/LogPanel.svelte';
   import { client } from './lib/client.svelte';
@@ -24,10 +25,11 @@
     <ValuePanel />
     <SubscribePanel />
     <ConcurrencyPanel />
+    <CachePanel />
     <PolicyPanel />
   {:else}
     <section class="panel">
-      <p class="muted">登录并授权后，这里会出现 slot 列表、读写、条件写、订阅与策略等面板。</p>
+      <p class="muted">登录并授权后，这里会出现 slot 列表、读写、条件写、订阅、缓存契约与策略等面板。</p>
     </section>
   {/if}
   <LogPanel />

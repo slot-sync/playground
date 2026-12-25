@@ -42,3 +42,13 @@ CI 在 `.github/workflows/desktop.yml`，matrix 覆盖 5 个目标：win x64 / w
 1. 打开页面，填网关地址与 cid（应用命名空间），点「登录 / 授权」。
 2. 首次登录会自动动态注册 public client，跳转网关 WebUI 登录/确认后回跳，SDK 换取 token。
 3. 登录后可见实验面板与操作日志。
+
+### v1 读契约（单 slot 读写面板）
+
+- `get` 是透传读：直连网络，仅在 `NetworkError`（断网等）时回退本地缓存，无缓存则抛 `NetworkError`。
+- `getSWR` 是显式 stale-while-revalidate 读：命中缓存立即返回旧值并后台刷新，新值经 `subscribe` 推送到达。面板内自带「订阅本 sid」按钮，可完整观察这一顺序。
+
+### 缓存契约面板
+
+- `cache.maxEntries` / `cache.maxBytes` 是 SDK 构造参数，改动后需点「应用并重建实例」（走 `createSlotSync` 重建）才生效；留空为默认（256 条 / 32 MiB），0 关闭本地留存，淘汰按最久未用。
+- 面板提供 getSWR / get 缓存探针与浏览器网络状态徽标，并附 tab 隔离、清理矩阵（logout / `auth-expired` / `cid-deleted` 清作用域缓存）、离线回退、容量上限四组演示步骤（需网关 + 双 tab / 断网配合）。

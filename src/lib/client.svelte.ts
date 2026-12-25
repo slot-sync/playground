@@ -6,6 +6,9 @@ const CONFIG_KEY = 'slotsync.playground.config';
 interface PlaygroundConfig {
   gatewayUrl: string;
   cid: string;
+  /** null = 不传，用 SDK 默认（maxEntries 256 / maxBytes 32 MiB）。 */
+  cacheMaxEntries: number | null;
+  cacheMaxBytes: number | null;
 }
 
 function loadConfig(): PlaygroundConfig {
@@ -16,18 +19,27 @@ function loadConfig(): PlaygroundConfig {
       return {
         gatewayUrl: parsed.gatewayUrl ?? 'http://127.0.0.1:8080',
         cid: parsed.cid ?? 'playground',
+        cacheMaxEntries: parsed.cacheMaxEntries ?? null,
+        cacheMaxBytes: parsed.cacheMaxBytes ?? null,
       };
     }
   } catch {
     // 配置损坏时回落默认值
   }
-  return { gatewayUrl: 'http://127.0.0.1:8080', cid: 'playground' };
+  return {
+    gatewayUrl: 'http://127.0.0.1:8080',
+    cid: 'playground',
+    cacheMaxEntries: null,
+    cacheMaxBytes: null,
+  };
 }
 
 /** 全站单实例状态：连接配置 + SDK 实例 + 认证状态。 */
 class ClientState {
   gatewayUrl = $state(loadConfig().gatewayUrl);
   cid = $state(loadConfig().cid);
+  cacheMaxEntries = $state<number | null>(loadConfig().cacheMaxEntries);
+  cacheMaxBytes = $state<number | null>(loadConfig().cacheMaxBytes);
   status = $state<'anonymous' | 'authenticated' | 'expired'>('anonymous');
   sync = $state<SlotSync | null>(null);
   busy = $state(false);
@@ -36,7 +48,12 @@ class ClientState {
   connect(): void {
     localStorage.setItem(
       CONFIG_KEY,
-      JSON.stringify({ gatewayUrl: this.gatewayUrl, cid: this.cid }),
+      JSON.stringify({
+        gatewayUrl: this.gatewayUrl,
+        cid: this.cid,
+        cacheMaxEntries: this.cacheMaxEntries,
+        cacheMaxBytes: this.cacheMaxBytes,
+      }),
     );
     this.disconnect();
     const sync = createSlotSync({
@@ -45,6 +62,11 @@ class ClientState {
       // base './' 构建下 import.meta.env.BASE_URL 是 './'，不能直接拼在 origin 后
       // （会拼出 http://host./ 非法 URL）；用 URL 解析得到站点根。
       redirectUri: new URL('.', window.location.href).href,
+      // cache 选项只在构造时读取：改容量必须走本方法重建实例（undefined = SDK 默认）。
+      cache: {
+        maxEntries: this.cacheMaxEntries ?? undefined,
+        maxBytes: this.cacheMaxBytes ?? undefined,
+      },
     });
     for (const event of ['offline', 'online', 'scope-denied', 'cid-deleted', 'auth-expired'] as const) {
       sync.on(event, (payload) => {
@@ -56,7 +78,11 @@ class ClientState {
     }
     this.sync = sync;
     this.status = sync.auth.status;
-    log('op', `createSlotSync(gateway=${this.gatewayUrl}, cid=${this.cid})`);
+    const cacheDesc =
+      this.cacheMaxEntries === null && this.cacheMaxBytes === null
+        ? 'default'
+        : `maxEntries=${this.cacheMaxEntries ?? 'default'}, maxBytes=${this.cacheMaxBytes ?? 'default'}`;
+    log('op', `createSlotSync(gateway=${this.gatewayUrl}, cid=${this.cid}, cache={${cacheDesc}})`);
 
     // OAuth 回调（?code&state 或 ?error）由 SDK 构造时异步换 token：
     // 等它完成再读状态（login() 在回调 URL 上只 await ready，不会重新跳转）。
