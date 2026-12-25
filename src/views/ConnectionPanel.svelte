@@ -8,7 +8,13 @@
     // 输入框里的配置即当前意图：登录前先应用，有变更即重建实例，避免打到旧网关。
     const url = gatewayUrl.trim().replace(/\/+$/, '');
     const namespace = cid.trim();
-    if (url !== client.gatewayUrl || namespace !== client.cid || !client.sync) {
+    // policy override 是构造参数：变更后同样要重建实例，才会进入下一次 authorize。
+    if (
+      url !== client.gatewayUrl ||
+      namespace !== client.cid ||
+      !client.sync ||
+      client.policyOverrideChanged()
+    ) {
       client.gatewayUrl = url;
       client.cid = namespace;
       client.connect();
