@@ -16,7 +16,7 @@
 <main>
   <header class="row" style="justify-content: space-between;">
     <h1>SlotSync Playground</h1>
-    <span class="muted">独立静态站点 · 只经 slotsyncjs SDK 打网关</span>
+    <span class="muted">独立静态站点 · 只经 slotsyncjs SDK 打网关 · build <code>{__COMMIT_SHA__}</code></span>
   </header>
 
   <ConnectionPanel />
