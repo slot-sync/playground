@@ -134,9 +134,11 @@ export function encodePolicyPayload(policy: Policy): string {
 }
 
 /**
- * 生成网关 WebUI 的「策略覆盖」页面预填链接（与 slotsync#31 约定一致）：
+ * 生成网关 WebUI 的「策略覆盖」页面预填链接（格式与 slot-sync/slotsync#88 合并的实现一致）：
  * `/dashboard?tab=spaces&cid=<cid>&policy=<base64url(JSON)>`。
  * 链接只预填编辑表单，不会写入策略；用户仍需在 WebUI 核对并保存。
+ * 不从 SDK 的 `SlotSync.policy.editUrl()` 取链接：它编码的是实例构造时合并的
+ * 配置，而本面板要编码的是登录后读取、再由用户编辑的任意草稿。
  */
 export function buildPolicyEditUrl(
   gatewayUrl: string,
