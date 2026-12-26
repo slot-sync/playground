@@ -40,7 +40,7 @@ body {
 }
 
 main {
-  max-width: 1080px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 16px;
   display: grid;
@@ -159,4 +159,121 @@ td {
 th {
   color: var(--muted);
   font-weight: 500;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  gap: 16px;
+  align-items: start;
+}
+
+.workspace-main {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+button.tab {
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+button.tab:hover {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+
+button.tab.active {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.tabpanel {
+  min-width: 0;
+}
+
+.tabpanel[hidden] {
+  display: none;
+}
+
+.log-dock {
+  position: sticky;
+  top: 16px;
+  min-width: 0;
+}
+
+.log-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.log-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.log-scroll {
+  overflow: auto;
+  max-height: calc(100vh - 150px);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1000px) {
+  .workspace {
+    display: block;
+  }
+
+  .workspace:not(.anonymous) {
+    padding-bottom: calc(42vh + 12px);
+  }
+
+  /* 收起后底部只剩标题栏，不再为它预留半屏空白。 */
+  .workspace:not(.anonymous):has(.log-actions button[aria-expanded='false']) {
+    padding-bottom: 80px;
+  }
+
+  .workspace:not(.anonymous) .log-dock {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 20;
+  }
+
+  .workspace:not(.anonymous) .log-panel {
+    max-height: 42vh;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  }
+
+  .workspace:not(.anonymous) .log-scroll {
+    max-height: 30vh;
+  }
+
+  .workspace.anonymous .log-dock {
+    position: static;
+  }
 }

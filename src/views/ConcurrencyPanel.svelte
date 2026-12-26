@@ -125,10 +125,10 @@
     <label>并发写者 <input type="number" bind:value={writers} min="1" max="50" style="width: 80px;" /></label>
     <label>每人轮数 <input type="number" bind:value={rounds} min="1" max="50" style="width: 80px;" /></label>
     <button class="secondary" onclick={() => experiment('blind')} disabled={running}>
-      盲写 LWW（预期丢更新）
+      运行盲写 LWW 实验（预期丢更新）
     </button>
     <button onclick={() => experiment('conditional')} disabled={running}>
-      putConditional（预期零丢失）
+      运行条件写并发实验（预期零丢失）
     </button>
   </div>
   {#if running}
