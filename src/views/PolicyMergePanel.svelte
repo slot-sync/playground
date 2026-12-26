@@ -140,8 +140,9 @@
     </div>
   </div>
   {#if client.sync && client.policyOverrideChanged()}
-    <p style="color: var(--err); margin: 8px 0 0;">
-      override 已变更：重新点「登录 / 授权」将退出当前登录，以新 policy 重建实例并重新 authorize。
+    <p class="muted" style="margin: 8px 0 0;">
+      override 已变更 — 下次点「登录 / 授权」会以新 policy 重建实例（不会登出）。policy
+      只是 authorize 时提交的只读建议，仅在新建 cid 的确认页生效，不会写入当前 cid。
     </p>
   {/if}
 </section>

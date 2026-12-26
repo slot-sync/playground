@@ -51,7 +51,7 @@ Web 站点部署在 `.github/workflows/pages.yml`：`main` 分支 push（或手�
 
 「策略」标签页同时放着下面两个面板，合并流在登录前也可在页面上方填写。
 
-- **合并流（新建 cid）**：在「策略覆盖 · 合并流」中填 retention 覆盖 → SDK 与 `DEFAULT_POLICY` 浅合并 → 作为 `createSlotSync({ policy })` 的构造参数，登录时随 authorize 扩展参数提交 → 用户在 WebUI 确认页确认或修改。网关只把它用作**新建 cid 的初始策略**，对已登记的 cid 不生效；要演示请换一个未创建过的 cid。override 变更后点「登录 / 授权」会先登出清除旧凭据、再以新 policy 重建实例并重新走 authorize（否则 SDK 直接复用现有 token，不会重新授权）。
+- **合并流（新建 cid）**：在「策略覆盖 · 合并流」中填 retention 覆盖 → SDK 与 `DEFAULT_POLICY` 浅合并 → 作为 `createSlotSync({ policy })` 的构造参数，登录时随 authorize 扩展参数提交 → 用户在 WebUI 确认页确认或修改。网关只把它用作**新建 cid 的初始策略**，对已登记的 cid 不生效；要演示请换一个未创建过的 cid。override 变更后点「登录 / 授权」会以新 policy 重建实例（不会登出）；policy 只在 authorize 时作为只读建议提交，仅对新建 cid 生效，已登记的 cid 不受影响。
 - **WebUI 预填流（已有 cid）**：「策略编辑 · WebUI 预填流」在登录后自动调用 `policy.get()` 预填表单；修改只是本地草稿，字段非法时不会生成链接。校验通过且相对读取值有变化后，点「打开 WebUI 策略覆盖页面」会打开网关 WebUI 的策略编辑页 `/dashboard?tab=spaces&cid=<cid>&policy=<base64url(JSON)>`（编码同 authorize 扩展参数，见 slot-sync/slotsync#31）；需在 WebUI 中核对并保存才会写入网关。该 URL 依赖网关 WebUI 支持 slotsync#31（不支持时链接仍会打开 Spaces 标签页，但不会带入修改）。「重新读取当前策略」会用网关当前值覆盖草稿。
 - 页面下方的 `policy.get()` 返回网关当前生效策略。
 

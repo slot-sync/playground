@@ -151,13 +151,9 @@ class ClientState {
     this.busy = true;
     try {
       if (this.policyOverrideChanged()) {
-        // policy 是构造参数：已登录时 SDK 的 auth.login() 会直接用现有 token 返回，
-        // 不会跳 authorize，新 policy 永远送不到网关。所以先登出清掉旧凭据，再以新 policy 重建。
-        if (sync.auth.status !== 'anonymous') {
-          log('op', 'policy override 已变更：先登出清除旧凭据，再以新 policy 重新授权');
-          await sync.auth.logout();
-          this.status = sync.auth.status;
-        }
+        // policy 是构造参数；合并流是只读建议：只需以新 policy 重建实例，
+        // 让下一次 authorize（新建 cid）携带它。不必登出——policy 对已登记的
+        // cid 不生效，已登录时 auth.login() 会直接复用现有 token（不触发 authorize）。
         this.connect();
         sync = this.sync;
         if (!sync) return;
