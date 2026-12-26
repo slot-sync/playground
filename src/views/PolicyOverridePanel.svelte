@@ -1,148 +1,194 @@
 <script lang="ts">
-  import { DEFAULT_POLICY } from '@slot-sync/slotsyncjs';
+  import type { Policy, SlotSync } from '@slot-sync/slotsyncjs';
+  import { client } from '../lib/client.svelte';
+  import { describeError, log } from '../lib/log';
   import {
-    client,
-    isValidMinAge,
-    isValidRetentionWindow,
-    isValidTop,
-    type RetentionOverride,
-  } from '../lib/client.svelte';
+    buildPolicyEditUrl,
+    canonicalPolicy,
+    parseRetentionDraft,
+  } from '../lib/policy';
 
-  const defaults = DEFAULT_POLICY.retention;
+  let windowText = $state('');
+  let minAgeText = $state('');
+  let topText = $state('');
+  let rankText = $state('age');
+  let expireText = $state('true');
+  let rescanText = $state('true');
 
-  // 表单为字符串形态：空 = 不覆盖该字段（用 SDK 默认值）。
-  let windowText = $state(client.retentionOverride.window ?? '');
-  let minAgeText = $state(
-    client.retentionOverride.min_age !== undefined ? String(client.retentionOverride.min_age) : '',
-  );
-  let topText = $state(
-    client.retentionOverride.top !== undefined ? String(client.retentionOverride.top) : '',
-  );
-  let rankText = $state(client.retentionOverride.rank ?? '');
-  let expireText = $state(
-    client.retentionOverride.expire_checkpoint !== undefined
-      ? String(client.retentionOverride.expire_checkpoint)
-      : '',
-  );
-  let rescanText = $state(
-    client.retentionOverride.rescan_reclaimed !== undefined
-      ? String(client.retentionOverride.rescan_reclaimed)
-      : '',
-  );
+  /** 最近一次从网关读取到的完整策略（固定字段顺序的 JSON）；空串 = 尚未加载。 */
+  let loadedJson = $state('');
+  let loadError = $state('');
+  let loading = $state(false);
+  let loadedSync: SlotSync | null = null;
+  let requestSeq = 0;
 
-  let numberError = $state('');
+  const draft = $derived({
+    window: windowText,
+    min_age: minAgeText,
+    top: topText,
+    rank: rankText,
+    expire_checkpoint: expireText,
+    rescan_reclaimed: rescanText,
+  });
+  const parsed = $derived(parseRetentionDraft(draft));
+  const errors = $derived(loadedJson ? parsed.errors : []);
+  const dirty = $derived(
+    loadedJson !== '' &&
+      parsed.policy !== null &&
+      JSON.stringify(parsed.policy) !== loadedJson,
+  );
+  const editUrl = $derived.by(() => {
+    if (!dirty || !parsed.policy) return null;
+    try {
+      return buildPolicyEditUrl(client.gatewayUrl, client.cid, parsed.policy);
+    } catch {
+      return null;
+    }
+  });
 
-  function commit(): void {
-    const next: RetentionOverride = {};
-    const errors: string[] = [];
-    const w = windowText.trim();
-    if (w) {
-      if (isValidRetentionWindow(w)) next.window = w;
-      else errors.push('window 需为正整数加单位 s/min/h/d/w/mon/y，如 "1w"');
-    }
-    const ma = minAgeText.trim();
-    if (ma) {
-      const n = Number(ma);
-      if (isValidMinAge(n)) next.min_age = n;
-      else errors.push('min_age 需为正整数');
-    }
-    const t = topText.trim();
-    if (t) {
-      const n = Number(t);
-      if (isValidTop(n)) next.top = n;
-      else errors.push('top 需为 1..2147483647 的整数');
-    }
-    if (rankText === 'age' || rankText === 'recency') next.rank = rankText;
-    if (expireText === 'true' || expireText === 'false') {
-      next.expire_checkpoint = expireText === 'true';
-    }
-    if (rescanText === 'true' || rescanText === 'false') {
-      next.rescan_reclaimed = rescanText === 'true';
-    }
-    numberError = errors.join('；');
-    client.retentionOverride = next;
+  function applyPolicy(policy: Policy): void {
+    const normalized = canonicalPolicy(policy);
+    windowText = normalized.retention.window;
+    minAgeText = String(normalized.retention.min_age);
+    topText = String(normalized.retention.top);
+    rankText = normalized.retention.rank;
+    expireText = String(normalized.retention.expire_checkpoint);
+    rescanText = String(normalized.retention.rescan_reclaimed);
+    loadedJson = JSON.stringify(normalized);
   }
 
-  const mergedRetention = $derived({ ...DEFAULT_POLICY.retention, ...client.retentionOverride });
-  const overrideKeys = $derived(Object.keys(client.retentionOverride));
+  async function loadCurrent(): Promise<void> {
+    const sync = client.sync;
+    if (!sync) return;
+    const seq = ++requestSeq;
+    loading = true;
+    loadError = '';
+    log('op', `policy.get() — 读取当前策略用于预填（cid=${client.cid}）`);
+    try {
+      const policy = await sync.policy.get();
+      if (seq !== requestSeq) return;
+      applyPolicy(policy);
+      log('ok', 'policy.get() 完成，已预填当前策略');
+    } catch (error) {
+      if (seq !== requestSeq) return;
+      loadError = describeError(error);
+      log('err', `policy.get: ${loadError}`);
+    } finally {
+      if (seq === requestSeq) loading = false;
+    }
+  }
+
+  // 登录成功或 SDK 实例更换后，先读取当前生效策略并预填；登出/过期时丢弃草稿。
+  $effect(() => {
+    const status = client.status;
+    const sync = client.sync;
+    if (status !== 'authenticated' || !sync) {
+      loadedSync = null;
+      requestSeq += 1;
+      loading = false;
+      loadedJson = '';
+      loadError = '';
+      return;
+    }
+    if (loadedSync === sync) return;
+    loadedSync = sync;
+    loadedJson = '';
+    loadError = '';
+    void loadCurrent();
+  });
+
+  function openWebUi(): void {
+    if (!editUrl) return;
+    log('op', `打开 WebUI 策略覆盖页面（cid=${client.cid}，携带修改后的策略预填参数）`);
+    window.open(editUrl, '_blank', 'noopener,noreferrer');
+  }
 </script>
 
 <section class="panel">
-  <h2>应用侧策略（构造参数 policy: PolicyConfig；仅新建 cid 生效）</h2>
-  <div class="row">
-    <label style="flex: 1; min-width: 140px;">
-      retention.window
-      <input bind:value={windowText} oninput={commit} placeholder={defaults.window} />
-    </label>
-    <label style="flex: 1; min-width: 120px;">
-      retention.min_age
-      <input
-        bind:value={minAgeText}
-        oninput={commit}
-        placeholder={String(defaults.min_age)}
-        inputmode="numeric"
-      />
-    </label>
-    <label style="flex: 1; min-width: 120px;">
-      retention.top
-      <input bind:value={topText} oninput={commit} placeholder={String(defaults.top)} inputmode="numeric" />
-    </label>
-    <label style="flex: 1; min-width: 130px;">
-      retention.rank
-      <select bind:value={rankText} onchange={commit}>
-        <option value="">（默认 {defaults.rank}）</option>
-        <option value="age">age</option>
-        <option value="recency">recency</option>
-      </select>
-    </label>
-    <label style="flex: 1; min-width: 150px;">
-      retention.expire_checkpoint
-      <select bind:value={expireText} onchange={commit}>
-        <option value="">（默认 {String(defaults.expire_checkpoint)}）</option>
-        <option value="true">true</option>
-        <option value="false">false</option>
-      </select>
-    </label>
-    <label style="flex: 1; min-width: 150px;">
-      retention.rescan_reclaimed
-      <select bind:value={rescanText} onchange={commit}>
-        <option value="">（默认 {String(defaults.rescan_reclaimed)}）</option>
-        <option value="true">true</option>
-        <option value="false">false</option>
-      </select>
-    </label>
-  </div>
-  {#if numberError}
-    <p style="color: var(--err); margin: 6px 0 0;">{numberError}（非法字段未计入 override）</p>
-  {/if}
-  <p class="muted" style="margin: 8px 0 0;">
-    留空 = 不覆盖，SDK 用 DEFAULT_POLICY 默认值。override 是 createSlotSync
-    的构造参数：已登录时变更 override，点「登录 / 授权」会先登出清除旧凭据，再以新 policy
-    重建实例并重新走 authorize；override 与默认值合并后随 authorize 扩展参数发给网关，由用户在
-    WebUI 确认页确认。网关只把这次传的 policy 用作<strong>新建 cid 的初始策略</strong>；已登记的
-    cid 沿用已保存的策略（要改请到网关账户设置里改），此时 policy.get() 可能与下方预览不同。
-    要演示覆盖，请使用一个尚未创建过的 cid。
+  <h2>策略覆盖（从当前生效策略开始编辑）</h2>
+  <p class="muted" style="margin: 0 0 8px;">
+    登录后自动调用 <code>policy.get()</code> 读取当前 cid 的生效策略并预填下方字段。修改只发生在本页草稿；
+    确认无误后点「打开 WebUI 策略覆盖页面」，修改后的完整策略会随 URL 预填到网关 WebUI 的策略编辑表单，
+    仍需在 WebUI 中核对并保存才会生效。（预填 URL 格式同 slotsync#31；需要网关 WebUI 已支持策略预填。）
   </p>
-  <div class="row" style="align-items: flex-start; margin-top: 8px;">
-    <div style="flex: 1; min-width: 240px;">
-      <p class="muted" style="margin: 0 0 4px;">
-        应用 override（发给 SDK 的 PolicyConfig.retention）：{overrideKeys.length === 0
-          ? '（空，全部用默认值）'
-          : `${overrideKeys.length} 个字段`}
-      </p>
-      <pre style="margin: 0;">{JSON.stringify(client.retentionOverride, null, 2)}</pre>
-    </div>
-    <div style="flex: 1; min-width: 240px;">
-      <p class="muted" style="margin: 0 0 4px;">
-        与 DEFAULT_POLICY 浅合并后的完整 retention（请求的新建 cid 初始策略预览）：
-      </p>
-      <pre style="margin: 0;">{JSON.stringify(mergedRetention, null, 2)}</pre>
-    </div>
+  <div class="row">
+    <button class="secondary" onclick={() => void loadCurrent()} disabled={loading}>
+      {loading ? '读取中…' : '重新读取当前策略'}
+    </button>
+    <span class="muted">
+      {#if loading}
+        正在读取 cid={client.cid} 的当前策略…
+      {:else if loadedJson}
+        已预填 cid={client.cid} 的当前策略（重新读取会丢弃下方尚未提交的修改）
+      {:else}
+        尚未读取到当前策略
+      {/if}
+    </span>
   </div>
-  {#if client.sync && client.policyOverrideChanged()}
-    <p style="color: var(--err); margin: 8px 0 0;">
-      当前实例构造后 override 已变更 — 重新点「登录 / 授权」会先退出当前登录，再以新 policy
-      重建实例并重新授权（仅对新建 cid 生效）。
-    </p>
+  {#if loadError}
+    <p style="color: var(--err); margin: 8px 0 0;">读取当前策略失败：{loadError}</p>
+  {/if}
+
+  {#if loadedJson}
+    <div class="row" style="align-items: flex-start; margin-top: 10px;">
+      <label style="flex: 1; min-width: 160px;">
+        retention.window
+        <input bind:value={windowText} />
+      </label>
+      <label style="flex: 1; min-width: 140px;">
+        retention.min_age
+        <input bind:value={minAgeText} inputmode="numeric" />
+      </label>
+      <label style="flex: 1; min-width: 130px;">
+        retention.top
+        <input bind:value={topText} inputmode="numeric" />
+      </label>
+      <label style="flex: 1; min-width: 130px;">
+        retention.rank
+        <select bind:value={rankText}>
+          <option value="age">age</option>
+          <option value="recency">recency</option>
+        </select>
+      </label>
+      <label style="flex: 1; min-width: 150px;">
+        retention.expire_checkpoint
+        <select bind:value={expireText}>
+          <option value="true">true</option>
+          <option value="false">false</option>
+        </select>
+      </label>
+      <label style="flex: 1; min-width: 160px;">
+        retention.rescan_reclaimed
+        <select bind:value={rescanText}>
+          <option value="true">true</option>
+          <option value="false">false</option>
+        </select>
+      </label>
+    </div>
+    {#if errors.length > 0}
+      <p style="color: var(--err); margin: 6px 0 0;">
+        {errors.join('；')}（修正前不会生成 WebUI 预填链接）
+      </p>
+    {/if}
+    <div style="margin-top: 10px;">
+      <p class="muted" style="margin: 0 0 4px;">
+        修改后的完整策略 JSON（WebUI 预填内容的原文；仅 v1 完整 Policy 可生成链接）：
+      </p>
+      <pre style="margin: 0;">{parsed.policy
+          ? JSON.stringify(parsed.policy, null, 2)
+          : '（当前表单存在非法字段，修正后才能组装完整策略）'}</pre>
+    </div>
+    <div class="row" style="align-items: center; margin-top: 10px;">
+      <button onclick={openWebUi} disabled={!editUrl}>打开 WebUI 策略覆盖页面 ↗</button>
+      <span class="muted">
+        {#if errors.length > 0}
+          请先修正上方字段错误。
+        {:else if !dirty}
+          当前与读取到的生效策略一致；修改任一字段后即可一键打开 WebUI 策略覆盖页面。
+        {:else}
+          已修改；打开后在 WebUI 核对并点击保存才会写入网关。
+        {/if}
+      </span>
+    </div>
   {/if}
 </section>

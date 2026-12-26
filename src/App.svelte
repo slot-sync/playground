@@ -20,8 +20,8 @@
   </header>
 
   <ConnectionPanel />
-  <PolicyOverridePanel />
   {#if client.status === 'authenticated'}
+    <PolicyOverridePanel />
     <SlotsPanel />
     <ValuePanel />
     <SubscribePanel />

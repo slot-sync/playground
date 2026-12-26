@@ -4,7 +4,7 @@
   let gatewayUrl = $state(client.gatewayUrl);
   let cid = $state(client.cid);
 
-  async function login(): Promise<void> {
+  function login(): void {
     // 输入框里的配置即当前意图：登录前先应用，有变更即重建实例，避免打到旧网关。
     const url = gatewayUrl.trim().replace(/\/+$/, '');
     const namespace = cid.trim();
@@ -13,8 +13,7 @@
       client.cid = namespace;
       client.connect();
     }
-    // policy override 变更时，client.login() 会先登出清旧凭据、再以新 policy 重建并授权。
-    await client.login();
+    void client.login();
   }
 
   const badgeClass = $derived(

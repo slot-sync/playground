@@ -31,6 +31,8 @@ Electron 壳的行为：主进程在 `127.0.0.1` 探测端口起本地静态服�
 
 CI 在 `.github/workflows/desktop.yml`，matrix 覆盖 5 个目标：win x64 / win arm64 / mac arm64 / linux x64 / linux arm64。每个目标在对应 runner 上 `pnpm install` → `pnpm build` → `electron-builder`，产物以 `playground-<platform>-<arch>` 名字上传为 artifact。
 
+Web 站点部署在 `.github/workflows/pages.yml`：`main` 分支 push（或手动触发）跑 `pnpm build` 后用官方 `actions/deploy-pages` 发布到 GitHub Pages（`base: './'` 为相对路径，可直接挂项目子路径，无需额外配置）。需先在仓库 Settings → Pages → Build and deployment → Source 选 **GitHub Actions**，否则 deploy 作业会因 Pages 未启用而失败。
+
 ## 网关前置
 
 - 动态注册端点开启：`slotsync.oauth.registration.enabled=true`（默认开启）。
@@ -39,7 +41,7 @@ CI 在 `.github/workflows/desktop.yml`，matrix 覆盖 5 个目标：win x64 / w
 
 ## 使用
 
-1. 打开页面，填网关地址与 cid（应用命名空间）。
-2. （可选）在「应用侧策略」面板填 retention 覆盖字段（留空 = 用 SDK 默认值）；面板同时显示应用 override 与和 `DEFAULT_POLICY` 浅合并后的完整 retention 预览。override 是 `createSlotSync` 的构造参数，并且网关只把它作为**新建 cid 的初始策略**：对已经存在的 cid 不生效（已登记的 cid 沿用其保存的策略，要修改请到网关账户设置里改）。要演示覆盖，请先把 cid 换成一个尚未创建过的命名空间。
-3. 点「登录 / 授权」。首次登录会自动动态注册 public client，跳转网关 WebUI 登录/确认后回跳，SDK 换取 token。填了 policy override 时，合并后的策略随 authorize 扩展参数发给网关，由用户在 WebUI 确认页确认或修改。若当前仍是已登录状态而要应用新的 override，点「登录 / 授权」会先登出清除旧凭据，再用新 policy 重建实例并重新走 authorize（否则 SDK 会直接复用现有 token，不会重新授权）。
-4. 登录后可见实验面板与操作日志；「策略」面板的 `policy.get()` 返回网关当前的生效策略。新建 cid 且用户确认了请求的策略时它与预览一致；已有 cid 会返回已保存的旧策略，属预期行为。
+1. 打开页面，填网关地址与 cid（应用命名空间），点「登录 / 授权」。
+2. 首次登录会自动动态注册 public client，跳转网关 WebUI 登录/确认后回跳，SDK 换取 token。
+3. 登录后可见实验面板与操作日志。登录状态下的「策略覆盖」面板会自动调用 `policy.get()`，把当前 cid 的生效策略预填到字段里（`window` / `min_age` / `top` / `rank` / `expire_checkpoint` / `rescan_reclaimed`）。
+4. 在面板里修改字段只是本地草稿，不会写入网关；字段非法时不会生成链接。校验通过且相对读取值有变化后，点「打开 WebUI 策略覆盖页面」会打开网关 WebUI 的策略编辑页（`/dashboard?tab=spaces&cid=<cid>&policy=<base64url(JSON)>`），并用修改后的完整策略预填表单；需在 WebUI 中核对并点击保存才会生效。该预填 URL 需要网关 WebUI 支持 slotsync#31（不支持时链接仍会打开 Spaces 标签页，但不会带入修改）。点「重新读取当前策略」会用网关当前值覆盖面板草稿。
