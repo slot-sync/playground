@@ -41,9 +41,19 @@ Web 站点部署在 `.github/workflows/pages.yml`：`main` 分支 push（或手�
 
 ## 使用
 
+登录步骤：
+
 1. 打开页面，填网关地址与 cid（应用命名空间），点「登录 / 授权」。
 2. 首次登录会自动动态注册 public client，跳转网关 WebUI 登录/确认后回跳，SDK 换取 token。
 3. 登录后可见标签页实验面板与操作日志：桌面端日志并排固定在右侧；窄屏（≤800px）单栏时日志接在正文之后、不悬浮遮挡内容（可收起/展开）。切换标签页不会丢失已开的订阅与运行中的实验。
+
+### 策略流
+
+「策略」标签页同时放着下面两个面板，合并流在登录前也可在页面上方填写。
+
+- **合并流（新建 cid）**：在「策略覆盖 · 合并流」中填 retention 覆盖 → SDK 与 `DEFAULT_POLICY` 浅合并 → 作为 `createSlotSync({ policy })` 的构造参数，登录时随 authorize 扩展参数提交 → 用户在 WebUI 确认页确认或修改。网关只把它用作**新建 cid 的初始策略**，对已登记的 cid 不生效；要演示请换一个未创建过的 cid。override 变更后点「登录 / 授权」会以新 policy 重建实例（不会登出）；policy 只在 authorize 时作为只读建议提交，仅对新建 cid 生效，已登记的 cid 不受影响。
+- **WebUI 预填流（已有 cid）**：「策略编辑 · WebUI 预填流」在登录后自动调用 `policy.get()` 预填表单；修改只是本地草稿，字段非法时不会生成链接。校验通过且相对读取值有变化后，点「打开 WebUI 策略覆盖页面」会打开网关 WebUI 的策略编辑页 `/dashboard?tab=spaces&cid=<cid>&policy=<base64url(JSON)>`（编码同 authorize 扩展参数，已由 [slot-sync/slotsync#88](https://github.com/slot-sync/slotsync/pull/88) 合并，并随 npm `@slot-sync/slotsyncjs@1.0.0-next.4.1` 发布）；需在 WebUI 中核对并保存才会写入网关。网关需运行包含该改动的 WebUI 版本，旧版本仍会打开 Spaces 标签页但不会带入修改。这里保留手写编码：`SlotSync.policy.editUrl()` 序列化的是实例构造时合并的配置，而本面板要预填的是登录后读取、再由用户编辑的任意草稿。「重新读取当前策略」会用网关当前值覆盖草稿。
+- 页面下方的 `policy.get()` 返回网关当前生效策略。
 
 ### v1 读契约（单 slot 读写面板）
 

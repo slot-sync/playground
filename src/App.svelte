@@ -6,6 +6,8 @@
   import ConcurrencyPanel from './views/ConcurrencyPanel.svelte';
   import CachePanel from './views/CachePanel.svelte';
   import PolicyPanel from './views/PolicyPanel.svelte';
+  import PolicyOverridePanel from './views/PolicyOverridePanel.svelte';
+  import PolicyMergePanel from './views/PolicyMergePanel.svelte';
   import LogPanel from './views/LogPanel.svelte';
   import { client } from './lib/client.svelte';
 
@@ -27,7 +29,7 @@
 <main>
   <header class="row" style="justify-content: space-between;">
     <h1>SlotSync Playground</h1>
-    <span class="muted">独立静态站点 · 只经 slotsyncjs SDK 打网关</span>
+    <span class="muted">独立静态站点 · 只经 slotsyncjs SDK 打网关 · build <code>{__COMMIT_SHA__}</code></span>
   </header>
 
   <ConnectionPanel />
@@ -52,11 +54,16 @@
         <div class="tabpanel" hidden={activeTab !== 'concurrency'}><ConcurrencyPanel /></div>
         <div class="tabpanel" hidden={activeTab !== 'cache'}><CachePanel /></div>
         <div class="tabpanel" hidden={activeTab !== 'slots'}><SlotsPanel /></div>
-        <div class="tabpanel" hidden={activeTab !== 'policy'}><PolicyPanel /></div>
+        <div class="tabpanel" hidden={activeTab !== 'policy'}>
+          <PolicyMergePanel />
+          <PolicyOverridePanel />
+          <PolicyPanel />
+        </div>
       {:else}
+        <PolicyMergePanel />
         <section class="panel">
           <p class="muted" style="margin: 0;">
-            登录并授权后，这里会出现 slot 列表、读写、条件写、订阅、缓存契约与策略等实验面板；右侧操作日志始终可见。
+            登录后显示实验标签页；日志始终可见。上方「策略覆盖 · 合并流」可在登录前填写（仅新建 cid）。
           </p>
         </section>
       {/if}

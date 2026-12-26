@@ -1,11 +1,13 @@
 import { createSlotSync, type SlotSync } from '@slot-sync/slotsyncjs';
 import { describeError, log } from './log';
+import { sanitizeRetentionOverride, type RetentionOverride } from './policy';
 
 const CONFIG_KEY = 'slotsync.playground.config';
 
 interface PlaygroundConfig {
   gatewayUrl: string;
   cid: string;
+  retentionOverride: RetentionOverride;
   /** null = 不传，用 SDK 默认（maxEntries 256 / maxBytes 32 MiB）。 */
   cacheMaxEntries: number | null;
   cacheMaxBytes: number | null;
@@ -24,6 +26,7 @@ function loadConfig(): PlaygroundConfig {
       return {
         gatewayUrl: parsed.gatewayUrl ?? 'http://127.0.0.1:8080',
         cid: parsed.cid ?? 'playground',
+        retentionOverride: sanitizeRetentionOverride(parsed.retentionOverride),
         cacheMaxEntries: sanitizeCacheLimit(parsed.cacheMaxEntries),
         cacheMaxBytes: sanitizeCacheLimit(parsed.cacheMaxBytes),
       };
@@ -34,6 +37,7 @@ function loadConfig(): PlaygroundConfig {
   return {
     gatewayUrl: 'http://127.0.0.1:8080',
     cid: 'playground',
+    retentionOverride: {},
     cacheMaxEntries: null,
     cacheMaxBytes: null,
   };
@@ -43,11 +47,25 @@ function loadConfig(): PlaygroundConfig {
 class ClientState {
   gatewayUrl = $state(loadConfig().gatewayUrl);
   cid = $state(loadConfig().cid);
+  /** 合并流：应用侧 retention 覆盖；空对象 = 不传 policy，用 SDK 默认值。 */
+  retentionOverride = $state<RetentionOverride>(loadConfig().retentionOverride);
   cacheMaxEntries = $state<number | null>(loadConfig().cacheMaxEntries);
   cacheMaxBytes = $state<number | null>(loadConfig().cacheMaxBytes);
   status = $state<'anonymous' | 'authenticated' | 'expired'>('anonymous');
   sync = $state<SlotSync | null>(null);
   busy = $state(false);
+  /** 当前实例构造时用的 override 快照（JSON），用于检测是否需要重建。 */
+  private constructedOverrideJson: string | null = null;
+
+  /** 当前 override 的稳定序列化。 */
+  overrideJson(): string {
+    return JSON.stringify(this.retentionOverride);
+  }
+
+  /** override 是否已不同于当前实例构造时的值（登录前需重建实例）。 */
+  policyOverrideChanged(): boolean {
+    return this.constructedOverrideJson !== this.overrideJson();
+  }
 
   /** 用当前配置构造 SDK 实例；redirectUri 固定为站点根路径。 */
   connect(): void {
@@ -56,17 +74,20 @@ class ClientState {
       JSON.stringify({
         gatewayUrl: this.gatewayUrl,
         cid: this.cid,
+        retentionOverride: this.retentionOverride,
         cacheMaxEntries: this.cacheMaxEntries,
         cacheMaxBytes: this.cacheMaxBytes,
       }),
     );
     this.disconnect();
+    const hasOverride = Object.keys(this.retentionOverride).length > 0;
     const sync = createSlotSync({
       gatewayUrl: this.gatewayUrl,
       cid: this.cid,
       // base './' 构建下 import.meta.env.BASE_URL 是 './'，不能直接拼在 origin 后
       // （会拼出 http://host./ 非法 URL）；用 URL 解析得到站点根。
       redirectUri: new URL('.', window.location.href).href,
+      ...(hasOverride ? { policy: { retention: this.retentionOverride } } : {}),
       // cache 选项只在构造时读取：改容量必须走本方法重建实例（undefined = SDK 默认）。
       cache: {
         maxEntries: this.cacheMaxEntries ?? undefined,
@@ -83,11 +104,17 @@ class ClientState {
     }
     this.sync = sync;
     this.status = sync.auth.status;
+    this.constructedOverrideJson = this.overrideJson();
     const cacheDesc =
       this.cacheMaxEntries === null && this.cacheMaxBytes === null
         ? 'default'
         : `maxEntries=${this.cacheMaxEntries ?? 'default'}, maxBytes=${this.cacheMaxBytes ?? 'default'}`;
-    log('op', `createSlotSync(gateway=${this.gatewayUrl}, cid=${this.cid}, cache={${cacheDesc}})`);
+    log(
+      'op',
+      `createSlotSync(gateway=${this.gatewayUrl}, cid=${this.cid}, policy=${
+        hasOverride ? JSON.stringify({ retention: this.retentionOverride }) : '(SDK 默认值)'
+      }, cache={${cacheDesc}})`,
+    );
 
     // OAuth 回调（?code&state 或 ?error）由 SDK 构造时异步换 token：
     // 等它完成再读状态（login() 在回调 URL 上只 await ready，不会重新跳转）。
@@ -119,16 +146,25 @@ class ClientState {
 
   async login(): Promise<void> {
     if (!this.sync) this.connect();
-    const sync = this.sync;
+    let sync = this.sync;
     if (!sync) return;
     this.busy = true;
     try {
+      if (this.policyOverrideChanged()) {
+        // policy 是构造参数；合并流是只读建议：只需以新 policy 重建实例，
+        // 让下一次 authorize（新建 cid）携带它。不必登出——policy 对已登记的
+        // cid 不生效，已登录时 auth.login() 会直接复用现有 token（不触发 authorize）。
+        this.connect();
+        sync = this.sync;
+        if (!sync) return;
+      }
       log('op', 'auth.login() — 动态注册（首次）→ authorize 跳转');
       await sync.auth.login();
       this.status = sync.auth.status;
       log('ok', `auth.login() 完成，status=${this.status}`);
     } catch (error) {
       log('err', `auth.login(): ${describeError(error)}`);
+      if (this.sync) this.status = this.sync.auth.status;
     } finally {
       this.busy = false;
     }
