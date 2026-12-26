@@ -46,9 +46,9 @@ CI 在 `.github/workflows/desktop.yml`，matrix 覆盖 5 个目标：win x64 / w
 ### v1 读契约（单 slot 读写面板）
 
 - `get` 是透传读：直连网络，仅在 `NetworkError`（断网等）时回退本地缓存，无缓存则抛 `NetworkError`。
-- `getSWR` 是显式 stale-while-revalidate 读：命中缓存立即返回旧值并后台刷新，新值经 `subscribe` 推送到达。面板内自带「订阅本 sid」按钮，可完整观察这一顺序。
+- `getSWR` 是显式 stale-while-revalidate 读：命中缓存立即返回当前缓存值并后台刷新，刷新结果写回缓存后再次读取即为新值（同时推给该 sid 的订阅者）。要看「先旧后新」：先在线建立旧缓存 → 另一端改写该 sid → 未订阅的本端立刻点 `getSWR` 得到旧值，稍后再次读取得到新值。已订阅本 sid 时，订阅和推送会先把缓存刷新为新值，此时 `getSWR` 直接返回新值。面板内的「订阅本 sid」按钮用于单独观察变更推送。
 
 ### 缓存契约面板
 
-- `cache.maxEntries` / `cache.maxBytes` 是 SDK 构造参数，改动后需点「应用并重建实例」（走 `createSlotSync` 重建）才生效；留空为默认（256 条 / 32 MiB），0 关闭本地留存，淘汰按最久未用。
+- `cache.maxEntries` / `cache.maxBytes` 是 SDK 构造参数，改动后需点「应用并重建实例」（走 `createSlotSync` 重建）才生效；留空为默认（256 条 / 32 MiB），0 关闭本地留存，淘汰按最久未用。只接受留空或非负整数，负数/小数等非法输入会被拒绝并提示，不会传入 SDK 或写入配置。
 - 面板提供 getSWR / get 缓存探针与浏览器网络状态徽标，并附 tab 隔离、清理矩阵（logout / `auth-expired` / `cid-deleted` 清作用域缓存）、离线回退、容量上限四组演示步骤（需网关 + 双 tab / 断网配合）。

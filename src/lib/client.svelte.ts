@@ -11,6 +11,11 @@ interface PlaygroundConfig {
   cacheMaxBytes: number | null;
 }
 
+/** cache 容量只接受 null（用 SDK 默认）或非负安全整数；其他值回落为默认。 */
+export function sanitizeCacheLimit(raw: unknown): number | null {
+  return typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0 ? raw : null;
+}
+
 function loadConfig(): PlaygroundConfig {
   try {
     const raw = localStorage.getItem(CONFIG_KEY);
@@ -19,8 +24,8 @@ function loadConfig(): PlaygroundConfig {
       return {
         gatewayUrl: parsed.gatewayUrl ?? 'http://127.0.0.1:8080',
         cid: parsed.cid ?? 'playground',
-        cacheMaxEntries: parsed.cacheMaxEntries ?? null,
-        cacheMaxBytes: parsed.cacheMaxBytes ?? null,
+        cacheMaxEntries: sanitizeCacheLimit(parsed.cacheMaxEntries),
+        cacheMaxBytes: sanitizeCacheLimit(parsed.cacheMaxBytes),
       };
     }
   } catch {
