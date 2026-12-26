@@ -64,7 +64,7 @@
 </script>
 
 <section class="panel">
-  <h2>缓存契约（有界本地缓存 · tab 隔离 · 清理矩阵 · 离线回退）</h2>
+  <h2>缓存契约</h2>
   <div class="row">
     <label>
       cache.maxEntries
@@ -75,36 +75,13 @@
       <input type="number" bind:value={maxBytes} min="0" step="1" placeholder="33554432" style="width: 130px;" />
     </label>
     <button onclick={applyCache} disabled={!dirty}>应用并重建实例</button>
-    <span class="muted">留空 = SDK 默认（256 条 / 32 MiB）；0 = 关闭本地留存。淘汰按最久未用，不按时间。</span>
+    <span class="muted">留空 = SDK 默认（256 条 / 32 MiB）；0 = 关闭留存。</span>
   </div>
   {#if cacheError}
     <p style="color: var(--err); margin: 6px 0 0;">{cacheError}</p>
   {/if}
   <div class="row" style="margin-top: 10px;">
     <span class="badge {online ? 'ok' : 'err'}">浏览器网络：{online ? 'online' : 'offline'}</span>
-    <span class="muted">SDK 的 offline/online 事件也会出现在日志里。缓存探针统一用「单 slot 读写」标签页的 getSWR / get，这里不再重复一组按钮。</span>
+    <span class="muted">探针用「单 slot 读写」页的 getSWR / get；演示步骤见 README。</span>
   </div>
-  <details style="margin-top: 10px;">
-    <summary class="muted">演示步骤（需网关与双 tab / 断网配合）</summary>
-    <ol class="muted" style="margin: 8px 0 0;">
-      <li>
-        <b>离线回退</b>：在「单 slot 读写」页在线时点 <code>getSWR</code> 建立本地缓存 → 用 DevTools 切 Offline（或断网）→ 点
-        <code>get</code> 返回缓存值；换一个从未读过的 sid 再点 <code>get</code> → 抛 <code>NetworkError</code>。
-      </li>
-      <li>
-        <b>tab 隔离</b>：同源开两个 tab。tab A 在「单 slot 读写」页在线时用 get/getSWR 对某 sid 建立缓存；两个 tab 同时断网后分别点
-        <code>get</code>：A 返回缓存值，B（从未缓存该 sid）抛 <code>NetworkError</code>——同源 tab 不共享本地值。
-      </li>
-      <li>
-        <b>清理矩阵</b>：任一清理动作都会清掉该 cid 作用域的缓存（跨 tab 生效）——①
-        登出（连接面板）；② refresh 被拒 → <code>auth-expired</code> 事件；③ 网关删 cid →
-        <code>cid-deleted</code> 事件。验证：在「单 slot 读写」页建立缓存并断网确认 <code>get</code> 能回缓存 → 恢复网络执行清理动作 →
-        重新授权后直接断网再点 <code>get</code> → 应抛 <code>NetworkError</code>（缓存已被清）。
-      </li>
-      <li>
-        <b>容量上限</b>：把 maxEntries 设为 1 并「应用并重建实例」→ 在线依次 getSWR 两个不同 sid →
-        断网后在「单 slot 读写」页分别点 <code>get</code>：较早的 sid 已被淘汰（抛 <code>NetworkError</code>），最近读过的仍在缓存。
-      </li>
-    </ol>
-  </details>
 </section>

@@ -24,7 +24,7 @@
     void run('get', async () => {
       const startedAt = performance.now();
       const result = await client.sync!.get(sid);
-      return `${describeValue(result)}（${Math.round(performance.now() - startedAt)}ms，走网络）`;
+      return `${describeValue(result)}（${Math.round(performance.now() - startedAt)}ms）`;
     });
   }
 
@@ -33,7 +33,7 @@
       const startedAt = performance.now();
       const result = await client.sync!.getSWR(sid);
       const ms = Math.round(performance.now() - startedAt);
-      return `${describeValue(result)}（${ms}ms，可能为缓存旧值；后台刷新完成后再次读取即为新值）`;
+      return `${describeValue(result)}（${ms}ms，可能为缓存旧值）`;
     });
   }
 
@@ -83,7 +83,7 @@
 </script>
 
 <section class="panel">
-  <h2>单 slot 读写（v1 读契约：get 透传 / getSWR 显式 stale-while-revalidate）</h2>
+  <h2>单 slot 读写（get 透传 / getSWR 显式 SWR）</h2>
   <div class="row">
     <label style="min-width: 160px;">sid <input bind:value={sid} /></label>
     <label style="flex: 1; min-width: 240px;">
@@ -100,13 +100,7 @@
     <button class="secondary" onclick={deleteConditional} disabled={busy}>deleteConditional</button>
   </div>
   <p class="muted" style="margin-bottom: 0;">
-    v1 读契约：<code>get</code> 是透传读，直连网络，仅在 <code>NetworkError</code>（断网等）时回退本地缓存，无缓存则抛
-    <code>NetworkError</code>；<code>getSWR</code> 是显式 stale-while-revalidate：命中缓存立即返回当前缓存值并在后台刷新，
-    刷新结果写回缓存后，再次读取（get/getSWR）才能拿到新值，也会推给该 sid 的订阅者。演示顺序：先在线对同一 sid 读一次建立旧缓存 →
-    在另一端改写 → 保持<strong>未订阅</strong>的本端立刻点 <code>getSWR</code>：本次立即返回旧值，稍后再次点 getSWR/get 即为新值。
-    订阅统一在「订阅」标签页管理（可同时订阅多个 sid，本页不再重复订阅入口）。已订阅本 sid 时，订阅本身和每次推送都会先把该 sid
-    的缓存刷新为新值，因此收到推送后 getSWR 返回的已是新值，不再有「先旧后新」；想观察 stale 效果，请在那里退订并等另一端再次改写。
-    条件写的 merge 回调固定返回上方文本框的值；每次 412 冲突重试都会在日志里显示回调重跑与
-    attempts 递增。
+    <code>get</code> 透传读，断网才回退缓存；<code>getSWR</code> 先回缓存值、后台刷新后再读即新值。merge 回调固定返回文本框的值，412
+    重跑见日志。语义细节与演示步骤见 README。
   </p>
 </section>

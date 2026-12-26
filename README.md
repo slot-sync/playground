@@ -51,4 +51,11 @@ CI 在 `.github/workflows/desktop.yml`，matrix 覆盖 5 个目标：win x64 / w
 ### 缓存契约面板
 
 - `cache.maxEntries` / `cache.maxBytes` 是 SDK 构造参数，改动后需点「应用并重建实例」（走 `createSlotSync` 重建）才生效；留空为默认（256 条 / 32 MiB），0 关闭本地留存，淘汰按最久未用。只接受留空或非负整数，负数/小数等非法输入会被拒绝并提示，不会传入 SDK 或写入配置。
-- 「缓存契约」标签页提供容量配置与浏览器网络状态徽标；getSWR / get 缓存探针复用「单 slot 读写」标签页的按钮，不再重复一套。并附 tab 隔离、清理矩阵（logout / `auth-expired` / `cid-deleted` 清作用域缓存）、离线回退、容量上限四组演示步骤（需网关 + 双 tab / 断网配合）。
+- 「缓存契约」标签页提供容量配置与浏览器网络状态徽标；getSWR / get 缓存探针复用「单 slot 读写」标签页的按钮，不再重复一套。
+
+#### 缓存契约演示步骤（需网关 + 双 tab / 断网配合）
+
+1. **离线回退**：在线时在「单 slot 读写」页点 `getSWR` 建立本地缓存 → 用 DevTools 切 Offline（或断网）→ 点 `get` 返回缓存值；换一个从未读过的 sid 再点 `get` → 抛 `NetworkError`。
+2. **tab 隔离**：同源开两个 tab。tab A 在线时用 get/getSWR 对某 sid 建立缓存；两个 tab 同时断网后分别点 `get`：A 返回缓存值，B（从未缓存该 sid）抛 `NetworkError`——同源 tab 不共享本地值。
+3. **清理矩阵**：logout、refresh 被拒（`auth-expired`）、网关删 cid（`cid-deleted`）都会清掉该 cid 作用域的缓存（跨 tab 生效）。验证：建立缓存并断网确认 `get` 能回缓存 → 恢复网络执行清理动作 → 重新授权后直接断网再点 `get` → 应抛 `NetworkError`（缓存已被清）。
+4. **容量上限**：把 `maxEntries` 设为 1 并「应用并重建实例」→ 在线依次 getSWR 两个不同 sid → 断网后分别点 `get`：较早的 sid 已被淘汰（抛 `NetworkError`），最近读过的仍在缓存。
