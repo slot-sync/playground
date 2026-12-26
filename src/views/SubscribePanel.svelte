@@ -28,14 +28,13 @@
     log('op', `unsubscribe(${entry.sid})`);
   }
 
-  // 实例重建/登出时退订全部，避免旧实例的订阅泄漏。
+  // 实例重建或组件卸载（登出后面板卸载；logout 只清 token、不替换 sync）时都要退订，避免订阅泄漏。
   $effect(() => {
     const sync = client.sync;
+    if (!sync) return;
     return () => {
-      if (sync !== client.sync) {
-        for (const entry of subs) entry.stop();
-        subs = [];
-      }
+      for (const entry of subs) entry.stop();
+      subs = [];
     };
   });
 </script>

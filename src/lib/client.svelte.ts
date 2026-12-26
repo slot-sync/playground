@@ -8,6 +8,14 @@ interface PlaygroundConfig {
   gatewayUrl: string;
   cid: string;
   retentionOverride: RetentionOverride;
+  /** null = 不传，用 SDK 默认（maxEntries 256 / maxBytes 32 MiB）。 */
+  cacheMaxEntries: number | null;
+  cacheMaxBytes: number | null;
+}
+
+/** cache 容量只接受 null（用 SDK 默认）或非负安全整数；其他值回落为默认。 */
+export function sanitizeCacheLimit(raw: unknown): number | null {
+  return typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0 ? raw : null;
 }
 
 function loadConfig(): PlaygroundConfig {
@@ -19,12 +27,20 @@ function loadConfig(): PlaygroundConfig {
         gatewayUrl: parsed.gatewayUrl ?? 'http://127.0.0.1:8080',
         cid: parsed.cid ?? 'playground',
         retentionOverride: sanitizeRetentionOverride(parsed.retentionOverride),
+        cacheMaxEntries: sanitizeCacheLimit(parsed.cacheMaxEntries),
+        cacheMaxBytes: sanitizeCacheLimit(parsed.cacheMaxBytes),
       };
     }
   } catch {
     // 配置损坏时回落默认值
   }
-  return { gatewayUrl: 'http://127.0.0.1:8080', cid: 'playground', retentionOverride: {} };
+  return {
+    gatewayUrl: 'http://127.0.0.1:8080',
+    cid: 'playground',
+    retentionOverride: {},
+    cacheMaxEntries: null,
+    cacheMaxBytes: null,
+  };
 }
 
 /** 全站单实例状态：连接配置 + SDK 实例 + 认证状态。 */
@@ -33,6 +49,8 @@ class ClientState {
   cid = $state(loadConfig().cid);
   /** 合并流：应用侧 retention 覆盖；空对象 = 不传 policy，用 SDK 默认值。 */
   retentionOverride = $state<RetentionOverride>(loadConfig().retentionOverride);
+  cacheMaxEntries = $state<number | null>(loadConfig().cacheMaxEntries);
+  cacheMaxBytes = $state<number | null>(loadConfig().cacheMaxBytes);
   status = $state<'anonymous' | 'authenticated' | 'expired'>('anonymous');
   sync = $state<SlotSync | null>(null);
   busy = $state(false);
@@ -57,6 +75,8 @@ class ClientState {
         gatewayUrl: this.gatewayUrl,
         cid: this.cid,
         retentionOverride: this.retentionOverride,
+        cacheMaxEntries: this.cacheMaxEntries,
+        cacheMaxBytes: this.cacheMaxBytes,
       }),
     );
     this.disconnect();
@@ -68,6 +88,11 @@ class ClientState {
       // （会拼出 http://host./ 非法 URL）；用 URL 解析得到站点根。
       redirectUri: new URL('.', window.location.href).href,
       ...(hasOverride ? { policy: { retention: this.retentionOverride } } : {}),
+      // cache 选项只在构造时读取：改容量必须走本方法重建实例（undefined = SDK 默认）。
+      cache: {
+        maxEntries: this.cacheMaxEntries ?? undefined,
+        maxBytes: this.cacheMaxBytes ?? undefined,
+      },
     });
     for (const event of ['offline', 'online', 'scope-denied', 'cid-deleted', 'auth-expired'] as const) {
       sync.on(event, (payload) => {
@@ -80,11 +105,15 @@ class ClientState {
     this.sync = sync;
     this.status = sync.auth.status;
     this.constructedOverrideJson = this.overrideJson();
+    const cacheDesc =
+      this.cacheMaxEntries === null && this.cacheMaxBytes === null
+        ? 'default'
+        : `maxEntries=${this.cacheMaxEntries ?? 'default'}, maxBytes=${this.cacheMaxBytes ?? 'default'}`;
     log(
       'op',
       `createSlotSync(gateway=${this.gatewayUrl}, cid=${this.cid}, policy=${
         hasOverride ? JSON.stringify({ retention: this.retentionOverride }) : '(SDK 默认值)'
-      })`,
+      }, cache={${cacheDesc}})`,
     );
 
     // OAuth 回调（?code&state 或 ?error）由 SDK 构造时异步换 token：

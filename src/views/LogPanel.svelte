@@ -2,6 +2,7 @@
   import { clearLog, logEntries, subscribeLog, type LogEntry } from '../lib/log';
 
   let entries = $state<readonly LogEntry[]>(logEntries());
+  let collapsed = $state(false);
   const stop = subscribeLog(() => {
     entries = logEntries();
   });
@@ -16,14 +17,24 @@
   };
 </script>
 
-<section class="panel">
-  <div class="row" style="justify-content: space-between;">
-    <h2 style="margin: 0;">操作日志</h2>
-    <button class="secondary" onclick={clearLog}>清空</button>
+<section class="panel log-panel">
+  <div class="log-head">
+    <h2 style="margin: 0;">操作日志 <span class="muted">（{entries.length} 条，最新在上）</span></h2>
+    <div class="log-actions">
+      <button class="secondary" onclick={() => (collapsed = !collapsed)} aria-expanded={!collapsed}>
+        {collapsed ? '展开' : '收起'}
+      </button>
+      <button class="secondary" onclick={clearLog}>清空</button>
+    </div>
   </div>
-  <div style="max-height: 320px; overflow: auto; margin: 8px 0 0; font-family: var(--mono); font-size: 12px; white-space: pre-wrap;">
-    {#each entries as entry (entry.id)}
-      <div style="color: {colors[entry.kind]}">[{entry.time}] {entry.kind.toUpperCase().padEnd(5)} {entry.text}</div>
-    {/each}
-  </div>
+  {#if !collapsed}
+    <div class="log-scroll">
+      {#if entries.length === 0}
+        <span class="muted">（暂无日志）</span>
+      {/if}
+      {#each entries as entry (entry.id)}
+        <div style="color: {colors[entry.kind]}">[{entry.time}] {entry.kind.toUpperCase().padEnd(5)} {entry.text}</div>
+      {/each}
+    </div>
+  {/if}
 </section>
