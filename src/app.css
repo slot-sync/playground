@@ -242,38 +242,18 @@ button.tab.active {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 800px) {
   .workspace {
     display: block;
   }
 
-  .workspace:not(.anonymous) {
-    padding-bottom: calc(42vh + 12px);
-  }
-
-  /* 收起后底部只剩标题栏，不再为它预留半屏空白。 */
-  .workspace:not(.anonymous):has(.log-actions button[aria-expanded='false']) {
-    padding-bottom: 80px;
-  }
-
-  .workspace:not(.anonymous) .log-dock {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
-    z-index: 20;
-  }
-
-  .workspace:not(.anonymous) .log-panel {
-    max-height: 42vh;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
-  }
-
-  .workspace:not(.anonymous) .log-scroll {
-    max-height: 30vh;
-  }
-
-  .workspace.anonymous .log-dock {
+  /* 窄屏单栏时日志接在正文之后进入普通文档流，不用悬浮层遮住控件和说明。 */
+  .log-dock {
     position: static;
+    margin-top: 16px;
+  }
+
+  .log-scroll {
+    max-height: 50vh;
   }
 }
