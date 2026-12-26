@@ -63,12 +63,12 @@
     const seq = ++requestSeq;
     loading = true;
     loadError = '';
-    log('op', `policy.get() — 读取当前策略用于预填（cid=${client.cid}）`);
+    log('op', `policy.get() 预填（cid=${client.cid}）`);
     try {
       const policy = await sync.policy.get();
       if (seq !== requestSeq) return;
       applyPolicy(policy);
-      log('ok', 'policy.get() 完成，已预填当前策略');
+      log('ok', 'policy.get() 完成，已预填');
     } catch (error) {
       if (seq !== requestSeq) return;
       loadError = describeError(error);
@@ -99,19 +99,15 @@
 
   function openWebUi(): void {
     if (!editUrl) return;
-    log('op', `打开 WebUI 策略覆盖页面（cid=${client.cid}，携带修改后的策略预填参数）`);
+    log('op', `打开 WebUI 策略覆盖页（cid=${client.cid}）`);
     window.open(editUrl, '_blank', 'noopener,noreferrer');
   }
 </script>
 
 <section class="panel">
-  <h2>策略编辑 · WebUI 预填流（修改当前 cid 的生效策略）</h2>
+  <h2>策略编辑 · WebUI 预填流（已有 cid）</h2>
   <p class="muted" style="margin: 0 0 8px;">
-    与「合并流」（登录前声明 override、仅新建 cid 生效）不同，本面板用于<strong>修改已登记 cid
-    的生效策略</strong>：登录后自动调用 <code>policy.get()</code> 读取当前 cid 的生效策略并预填下方字段。
-    修改只发生在本页草稿；确认无误后点「打开 WebUI 策略覆盖页面」，修改后的完整策略会随 URL
-    预填到网关 WebUI 的策略编辑表单，仍需在 WebUI 中核对并保存才会生效（策略写入仅限用户）。
-    （预填 URL 格式同 slotsync#31；需要网关 WebUI 已支持策略预填。）
+    登录后自动读取 <code>policy.get()</code> 并预填；本页只改草稿，打开 WebUI 核对并保存后才写入。
   </p>
   <div class="row">
     <button class="secondary" onclick={() => void loadCurrent()} disabled={loading}>
@@ -119,11 +115,11 @@
     </button>
     <span class="muted">
       {#if loading}
-        正在读取 cid={client.cid} 的当前策略…
+        读取中…
       {:else if loadedJson}
-        已预填 cid={client.cid} 的当前策略（重新读取会丢弃下方尚未提交的修改）
+        已预填 cid={client.cid} 的当前策略；重新读取会丢弃草稿
       {:else}
-        尚未读取到当前策略
+        尚未读取
       {/if}
     </span>
   </div>
@@ -169,26 +165,26 @@
     </div>
     {#if errors.length > 0}
       <p style="color: var(--err); margin: 6px 0 0;">
-        {errors.join('；')}（修正前不会生成 WebUI 预填链接）
+        {errors.join('；')}
       </p>
     {/if}
     <div style="margin-top: 10px;">
       <p class="muted" style="margin: 0 0 4px;">
-        修改后的完整策略 JSON（WebUI 预填内容的原文；仅 v1 完整 Policy 可生成链接）：
+        WebUI 预填策略（JSON）：
       </p>
       <pre style="margin: 0;">{parsed.policy
           ? JSON.stringify(parsed.policy, null, 2)
-          : '（当前表单存在非法字段，修正后才能组装完整策略）'}</pre>
+          : '（修正字段后生成）'}</pre>
     </div>
     <div class="row" style="align-items: center; margin-top: 10px;">
       <button onclick={openWebUi} disabled={!editUrl}>打开 WebUI 策略覆盖页面 ↗</button>
       <span class="muted">
         {#if errors.length > 0}
-          请先修正上方字段错误。
+          修正字段后可生成预填链接。
         {:else if !dirty}
-          当前与读取到的生效策略一致；修改任一字段后即可一键打开 WebUI 策略覆盖页面。
+          未修改。
         {:else}
-          已修改；打开后在 WebUI 核对并点击保存才会写入网关。
+          已修改；在 WebUI 核对并保存后生效。
         {/if}
       </span>
     </div>

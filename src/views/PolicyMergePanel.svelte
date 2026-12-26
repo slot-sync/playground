@@ -68,13 +68,9 @@
 </script>
 
 <section class="panel">
-  <h2>策略覆盖 · 合并流（构造参数 policy: PolicyConfig → authorize 扩展参数）</h2>
+  <h2>策略覆盖 · 合并流（新建 cid）</h2>
   <p class="muted" style="margin: 0 0 8px;">
-    应用声明 retention 覆盖（留空 = 不覆盖，用 SDK DEFAULT_POLICY 默认值），SDK
-    将覆盖与默认值<strong>浅合并</strong>为完整策略，在登录时随 authorize 扩展参数发给网关，由用户在
-    WebUI 确认页确认或修改。网关只把这次提交的策略用作<strong>新建 cid 的初始策略</strong>；已登记的
-    cid 沿用已保存的策略（修改请走下方「策略编辑 · WebUI 预填流」面板）。要演示合并流，请使用一个尚未创建过的
-    cid。
+    留空 = 不覆盖（用 SDK 默认）；与 DEFAULT_POLICY 浅合并后随 authorize 提交并在 WebUI 确认。仅新建 cid 生效，已有 cid 用下方 WebUI 预填流。
   </p>
   <div class="row">
     <label style="flex: 1; min-width: 140px;">
@@ -130,7 +126,7 @@
   <div class="row" style="align-items: flex-start; margin-top: 8px;">
     <div style="flex: 1; min-width: 240px;">
       <p class="muted" style="margin: 0 0 4px;">
-        应用 override（发给 SDK 的 PolicyConfig.retention）：{overrideKeys.length === 0
+        应用 override（发给 SDK）：{overrideKeys.length === 0
           ? '（空，全部用默认值）'
           : `${overrideKeys.length} 个字段`}
       </p>
@@ -138,15 +134,14 @@
     </div>
     <div style="flex: 1; min-width: 240px;">
       <p class="muted" style="margin: 0 0 4px;">
-        与 DEFAULT_POLICY 浅合并后的完整 retention（随 authorize 提交的初始策略预览）：
+        与 DEFAULT_POLICY 合并后的完整 retention：
       </p>
       <pre style="margin: 0;">{JSON.stringify(mergedRetention, null, 2)}</pre>
     </div>
   </div>
   {#if client.sync && client.policyOverrideChanged()}
     <p style="color: var(--err); margin: 8px 0 0;">
-      当前实例构造后 override 已变更 — 重新点「登录 / 授权」会先退出当前登录，再以新 policy
-      重建实例并重新走 authorize（仅对新建 cid 生效）。
+      override 已变更：重新点「登录 / 授权」将退出当前登录，以新 policy 重建实例并重新 authorize。
     </p>
   {/if}
 </section>

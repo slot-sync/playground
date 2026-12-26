@@ -19,11 +19,9 @@
 </script>
 
 <section class="panel">
-  <h2>策略（数据面只读；修改仅限用户经网关 WebUI）</h2>
+  <h2>策略（只读）</h2>
   <p class="muted" style="margin: 0 0 8px;">
-    policy.get() 返回网关当前生效的策略。两条修改路径：「合并流」只在<strong>新建
-    cid</strong> 时经 authorize 确认页设定初始策略；「WebUI 预填流」用于修改<strong>已登记
-    cid</strong> 的策略，需在 WebUI 里保存后才生效。
+    policy.get() 返回当前生效策略；修改走上方的两个流程。
   </p>
   <button onclick={fetchPolicy}>policy.get()</button>
   {#if policyJson}

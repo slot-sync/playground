@@ -63,7 +63,7 @@
         <PolicyMergePanel />
         <section class="panel">
           <p class="muted" style="margin: 0;">
-            登录并授权后，这里会出现 slot 列表、读写、条件写、订阅、缓存契约与策略等标签页实验面板；右侧操作日志始终可见。上方的「策略覆盖 · 合并流」可在登录前填写，随 authorize 提交为新建 cid 的初始策略。
+            登录后显示实验标签页；日志始终可见。上方「策略覆盖 · 合并流」可在登录前填写（仅新建 cid）。
           </p>
         </section>
       {/if}
