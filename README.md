@@ -41,7 +41,13 @@ Web 站点部署在 `.github/workflows/pages.yml`：`main` 分支 push（或手�
 
 ## 使用
 
+策略有两条独立路径，页面上分别是两个面板：
+
+- **合并流**（「策略覆盖 · 合并流」面板，登录前可填）：应用声明 retention 覆盖 → SDK 与 `DEFAULT_POLICY` 浅合并成完整策略 → 作为 `createSlotSync` 的构造参数 `policy: PolicyConfig`，登录时随 authorize 扩展参数发给网关 → 用户在 WebUI 确认页确认或修改。网关只把它用作**新建 cid 的初始策略**；对已登记的 cid 不生效。要演示合并流，请把 cid 换成一个尚未创建过的命名空间。override 变更后点「登录 / 授权」会先登出清除旧凭据、再以新 policy 重建实例并重新走 authorize（否则 SDK 直接复用现有 token，不会重新授权）。
+- **WebUI 预填流**（「策略编辑 · WebUI 预填流」面板，登录后可见）：修改**已登记 cid** 的生效策略。登录后自动调用 `policy.get()` 把当前生效策略预填到表单；修改只是本地草稿，字段非法时不会生成链接。校验通过且相对读取值有变化后，点「打开 WebUI 策略覆盖页面」会打开网关 WebUI 的策略编辑页（`/dashboard?tab=spaces&cid=<cid>&policy=<base64url(JSON)>`，编码同 authorize 扩展参数，见 slot-sync/slotsync#31）并预填表单；需在 WebUI 中核对并保存才会写入网关。该预填 URL 需要网关 WebUI 支持 slotsync#31（不支持时链接仍会打开 Spaces 标签页，但不会带入修改）。「重新读取当前策略」会用网关当前值覆盖草稿。
+
+登录步骤：
+
 1. 打开页面，填网关地址与 cid（应用命名空间），点「登录 / 授权」。
 2. 首次登录会自动动态注册 public client，跳转网关 WebUI 登录/确认后回跳，SDK 换取 token。
-3. 登录后可见实验面板与操作日志。登录状态下的「策略覆盖」面板会自动调用 `policy.get()`，把当前 cid 的生效策略预填到字段里（`window` / `min_age` / `top` / `rank` / `expire_checkpoint` / `rescan_reclaimed`）。
-4. 在面板里修改字段只是本地草稿，不会写入网关；字段非法时不会生成链接。校验通过且相对读取值有变化后，点「打开 WebUI 策略覆盖页面」会打开网关 WebUI 的策略编辑页（`/dashboard?tab=spaces&cid=<cid>&policy=<base64url(JSON)>`），并用修改后的完整策略预填表单；需在 WebUI 中核对并点击保存才会生效。该预填 URL 需要网关 WebUI 支持 slotsync#31（不支持时链接仍会打开 Spaces 标签页，但不会带入修改）。点「重新读取当前策略」会用网关当前值覆盖面板草稿。
+3. 登录后可见实验面板与操作日志；「策略」面板的 `policy.get()` 返回网关当前生效策略，可分别用两条路径改变它（新建 cid 走合并流确认页，已有 cid 走 WebUI 预填流保存）。

@@ -1,4 +1,7 @@
-import type { Policy } from '@slot-sync/slotsyncjs';
+import type { Policy, PolicyRetention } from '@slot-sync/slotsyncjs';
+
+/** PolicyConfig['retention']：应用侧 retention 覆盖，逐字段可选（合并流）。 */
+export type RetentionOverride = Partial<PolicyRetention>;
 
 /** 策略编辑表单的字符串形态（与 text/number input、select 的 value 一一对应）。 */
 export interface RetentionDraft {
@@ -32,6 +35,20 @@ export function isValidMinAge(value: number): boolean {
 /** 策略 spec v1：top 为 1..Integer.MAX_VALUE 的整数。 */
 export function isValidTop(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0 && value <= 2147483647;
+}
+
+/** 只接受已知字段与通过策略 spec v1 校验的值，损坏/非法/多余字段静默丢弃。 */
+export function sanitizeRetentionOverride(raw: unknown): RetentionOverride {
+  const out: RetentionOverride = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.window === 'string' && isValidRetentionWindow(r.window)) out.window = r.window;
+  if (typeof r.min_age === 'number' && isValidMinAge(r.min_age)) out.min_age = r.min_age;
+  if (typeof r.top === 'number' && isValidTop(r.top)) out.top = r.top;
+  if (r.rank === 'age' || r.rank === 'recency') out.rank = r.rank;
+  if (typeof r.expire_checkpoint === 'boolean') out.expire_checkpoint = r.expire_checkpoint;
+  if (typeof r.rescan_reclaimed === 'boolean') out.rescan_reclaimed = r.rescan_reclaimed;
+  return out;
 }
 
 /** 固定 v / retention 字段顺序，便于把网关返回值与表单草稿做稳定比较。 */

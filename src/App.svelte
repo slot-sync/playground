@@ -6,6 +6,7 @@
   import ConcurrencyPanel from './views/ConcurrencyPanel.svelte';
   import PolicyPanel from './views/PolicyPanel.svelte';
   import PolicyOverridePanel from './views/PolicyOverridePanel.svelte';
+  import PolicyMergePanel from './views/PolicyMergePanel.svelte';
   import LogPanel from './views/LogPanel.svelte';
   import { client } from './lib/client.svelte';
 
@@ -20,6 +21,7 @@
   </header>
 
   <ConnectionPanel />
+  <PolicyMergePanel />
   {#if client.status === 'authenticated'}
     <PolicyOverridePanel />
     <SlotsPanel />

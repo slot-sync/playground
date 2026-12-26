@@ -105,11 +105,13 @@
 </script>
 
 <section class="panel">
-  <h2>策略覆盖（从当前生效策略开始编辑）</h2>
+  <h2>策略编辑 · WebUI 预填流（修改当前 cid 的生效策略）</h2>
   <p class="muted" style="margin: 0 0 8px;">
-    登录后自动调用 <code>policy.get()</code> 读取当前 cid 的生效策略并预填下方字段。修改只发生在本页草稿；
-    确认无误后点「打开 WebUI 策略覆盖页面」，修改后的完整策略会随 URL 预填到网关 WebUI 的策略编辑表单，
-    仍需在 WebUI 中核对并保存才会生效。（预填 URL 格式同 slotsync#31；需要网关 WebUI 已支持策略预填。）
+    与「合并流」（登录前声明 override、仅新建 cid 生效）不同，本面板用于<strong>修改已登记 cid
+    的生效策略</strong>：登录后自动调用 <code>policy.get()</code> 读取当前 cid 的生效策略并预填下方字段。
+    修改只发生在本页草稿；确认无误后点「打开 WebUI 策略覆盖页面」，修改后的完整策略会随 URL
+    预填到网关 WebUI 的策略编辑表单，仍需在 WebUI 中核对并保存才会生效（策略写入仅限用户）。
+    （预填 URL 格式同 slotsync#31；需要网关 WebUI 已支持策略预填。）
   </p>
   <div class="row">
     <button class="secondary" onclick={() => void loadCurrent()} disabled={loading}>
