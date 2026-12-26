@@ -21,8 +21,9 @@
 <section class="panel">
   <h2>策略（数据面只读；修改仅限用户经网关 WebUI）</h2>
   <p class="muted" style="margin: 0 0 8px;">
-    登录时应用侧 override（见上方「应用侧策略覆盖」面板）已随 authorize 发给网关并经用户确认；
-    policy.get() 返回的即确认后的生效值，可与合并预览比对。
+    policy.get() 返回网关当前生效的策略。应用侧「策略覆盖」里填的 policy 只在授权时新建 cid 的情况下
+    作为初始策略生效，且需用户确认；已登记的 cid 沿用已保存的策略，不会因 authorize 参数改变
+    （要改请到网关账户设置里改）。因此未新建 cid 时这里的值与上方合并预览不一致属于正常，以本接口返回为准。
   </p>
   <button onclick={fetchPolicy}>policy.get()</button>
   {#if policyJson}

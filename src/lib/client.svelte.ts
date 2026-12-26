@@ -10,20 +10,38 @@ const CONFIG_KEY = 'slotsync.playground.config';
 /** PolicyConfig['retention']：应用侧 retention 覆盖，逐字段可选。 */
 export type RetentionOverride = Partial<PolicyRetention>;
 
+/** 策略 spec v1：window = 正整数 + 单位（s|min|h|d|w|mon|y）。 */
+export function isValidRetentionWindow(value: string): boolean {
+  const match = /^(\d+)(s|min|h|d|w|mon|y)$/.exec(value);
+  if (!match) return false;
+  const n = Number(match[1]);
+  return Number.isSafeInteger(n) && n > 0;
+}
+
+/** 策略 spec v1：min_age 为正整数（微秒）；限制在 JS 安全整数内避免 JSON 丢精度。 */
+export function isValidMinAge(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
+/** 策略 spec v1：top 为 1..Integer.MAX_VALUE 的整数。 */
+export function isValidTop(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0 && value <= 2147483647;
+}
+
 interface PlaygroundConfig {
   gatewayUrl: string;
   cid: string;
   retentionOverride: RetentionOverride;
 }
 
-/** 只接受已知字段与合法类型，损坏/多余字段静默丢弃。 */
+/** 只接受已知字段与通过策略 spec v1 校验的值，损坏/非法/多余字段静默丢弃。 */
 function sanitizeRetentionOverride(raw: unknown): RetentionOverride {
   const out: RetentionOverride = {};
   if (!raw || typeof raw !== 'object') return out;
   const r = raw as Record<string, unknown>;
-  if (typeof r.window === 'string') out.window = r.window;
-  if (typeof r.min_age === 'number') out.min_age = r.min_age;
-  if (typeof r.top === 'number') out.top = r.top;
+  if (typeof r.window === 'string' && isValidRetentionWindow(r.window)) out.window = r.window;
+  if (typeof r.min_age === 'number' && isValidMinAge(r.min_age)) out.min_age = r.min_age;
+  if (typeof r.top === 'number' && isValidTop(r.top)) out.top = r.top;
   if (r.rank === 'age' || r.rank === 'recency') out.rank = r.rank;
   if (typeof r.expire_checkpoint === 'boolean') out.expire_checkpoint = r.expire_checkpoint;
   if (typeof r.rescan_reclaimed === 'boolean') out.rescan_reclaimed = r.rescan_reclaimed;
@@ -137,16 +155,29 @@ class ClientState {
 
   async login(): Promise<void> {
     if (!this.sync) this.connect();
-    const sync = this.sync;
+    let sync = this.sync;
     if (!sync) return;
     this.busy = true;
     try {
+      if (this.policyOverrideChanged()) {
+        // policy 是构造参数：已登录时 SDK 的 auth.login() 会直接用现有 token 返回，
+        // 不会跳 authorize，新 policy 永远送不到网关。所以先登出清掉旧凭据，再以新 policy 重建。
+        if (sync.auth.status !== 'anonymous') {
+          log('op', 'policy override 已变更：先登出清除旧凭据，再以新 policy 重新授权');
+          await sync.auth.logout();
+          this.status = sync.auth.status;
+        }
+        this.connect();
+        sync = this.sync;
+        if (!sync) return;
+      }
       log('op', 'auth.login() — 动态注册（首次）→ authorize 跳转');
       await sync.auth.login();
       this.status = sync.auth.status;
       log('ok', `auth.login() 完成，status=${this.status}`);
     } catch (error) {
       log('err', `auth.login(): ${describeError(error)}`);
+      if (this.sync) this.status = this.sync.auth.status;
     } finally {
       this.busy = false;
     }

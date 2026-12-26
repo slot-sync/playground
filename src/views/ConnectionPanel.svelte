@@ -4,22 +4,17 @@
   let gatewayUrl = $state(client.gatewayUrl);
   let cid = $state(client.cid);
 
-  function login(): void {
+  async function login(): Promise<void> {
     // 输入框里的配置即当前意图：登录前先应用，有变更即重建实例，避免打到旧网关。
     const url = gatewayUrl.trim().replace(/\/+$/, '');
     const namespace = cid.trim();
-    // policy override 是构造参数：变更后同样要重建实例，才会进入下一次 authorize。
-    if (
-      url !== client.gatewayUrl ||
-      namespace !== client.cid ||
-      !client.sync ||
-      client.policyOverrideChanged()
-    ) {
+    if (url !== client.gatewayUrl || namespace !== client.cid || !client.sync) {
       client.gatewayUrl = url;
       client.cid = namespace;
       client.connect();
     }
-    void client.login();
+    // policy override 变更时，client.login() 会先登出清旧凭据、再以新 policy 重建并授权。
+    await client.login();
   }
 
   const badgeClass = $derived(

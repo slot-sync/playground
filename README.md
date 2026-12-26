@@ -40,6 +40,6 @@ CI 在 `.github/workflows/desktop.yml`，matrix 覆盖 5 个目标：win x64 / w
 ## 使用
 
 1. 打开页面，填网关地址与 cid（应用命名空间）。
-2. （可选）在「应用侧策略覆盖」面板填 retention 覆盖字段（留空 = 用 SDK 默认值）；面板同时显示应用 override 与和 `DEFAULT_POLICY` 浅合并后的完整 retention 预览。override 是 `createSlotSync` 的构造参数，变更后点「登录 / 授权」会自动重建实例。
-3. 点「登录 / 授权」。首次登录会自动动态注册 public client，跳转网关 WebUI 登录/确认后回跳，SDK 换取 token；填了 policy override 时，合并后的策略随 authorize 扩展参数发给网关，用户在 WebUI 确认页确认。
-4. 登录后可见实验面板与操作日志；「策略」面板的 `policy.get()` 返回确认后的生效策略，可与合并预览比对。
+2. （可选）在「应用侧策略」面板填 retention 覆盖字段（留空 = 用 SDK 默认值）；面板同时显示应用 override 与和 `DEFAULT_POLICY` 浅合并后的完整 retention 预览。override 是 `createSlotSync` 的构造参数，并且网关只把它作为**新建 cid 的初始策略**：对已经存在的 cid 不生效（已登记的 cid 沿用其保存的策略，要修改请到网关账户设置里改）。要演示覆盖，请先把 cid 换成一个尚未创建过的命名空间。
+3. 点「登录 / 授权」。首次登录会自动动态注册 public client，跳转网关 WebUI 登录/确认后回跳，SDK 换取 token。填了 policy override 时，合并后的策略随 authorize 扩展参数发给网关，由用户在 WebUI 确认页确认或修改。若当前仍是已登录状态而要应用新的 override，点「登录 / 授权」会先登出清除旧凭据，再用新 policy 重建实例并重新走 authorize（否则 SDK 会直接复用现有 token，不会重新授权）。
+4. 登录后可见实验面板与操作日志；「策略」面板的 `policy.get()` 返回网关当前的生效策略。新建 cid 且用户确认了请求的策略时它与预览一致；已有 cid 会返回已保存的旧策略，属预期行为。

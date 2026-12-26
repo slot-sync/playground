@@ -1,6 +1,12 @@
 <script lang="ts">
   import { DEFAULT_POLICY } from '@slot-sync/slotsyncjs';
-  import { client, type RetentionOverride } from '../lib/client.svelte';
+  import {
+    client,
+    isValidMinAge,
+    isValidRetentionWindow,
+    isValidTop,
+    type RetentionOverride,
+  } from '../lib/client.svelte';
 
   const defaults = DEFAULT_POLICY.retention;
 
@@ -30,18 +36,21 @@
     const next: RetentionOverride = {};
     const errors: string[] = [];
     const w = windowText.trim();
-    if (w) next.window = w;
+    if (w) {
+      if (isValidRetentionWindow(w)) next.window = w;
+      else errors.push('window 需为正整数加单位 s/min/h/d/w/mon/y，如 "1w"');
+    }
     const ma = minAgeText.trim();
     if (ma) {
       const n = Number(ma);
-      if (Number.isInteger(n) && n >= 0) next.min_age = n;
-      else errors.push('min_age 需为非负整数');
+      if (isValidMinAge(n)) next.min_age = n;
+      else errors.push('min_age 需为正整数');
     }
     const t = topText.trim();
     if (t) {
       const n = Number(t);
-      if (Number.isInteger(n) && n >= 0) next.top = n;
-      else errors.push('top 需为非负整数');
+      if (isValidTop(n)) next.top = n;
+      else errors.push('top 需为 1..2147483647 的整数');
     }
     if (rankText === 'age' || rankText === 'recency') next.rank = rankText;
     if (expireText === 'true' || expireText === 'false') {
@@ -59,7 +68,7 @@
 </script>
 
 <section class="panel">
-  <h2>应用侧策略覆盖（构造参数 policy: PolicyConfig）</h2>
+  <h2>应用侧策略（构造参数 policy: PolicyConfig；仅新建 cid 生效）</h2>
   <div class="row">
     <label style="flex: 1; min-width: 140px;">
       retention.window
@@ -108,8 +117,11 @@
   {/if}
   <p class="muted" style="margin: 8px 0 0;">
     留空 = 不覆盖，SDK 用 DEFAULT_POLICY 默认值。override 是 createSlotSync
-    的构造参数：变更后点「登录 / 授权」会先重建实例，override 与默认值合并后随 authorize
-    扩展参数发给网关，由用户在 WebUI 确认页确认；确认后 policy.get() 反映确认值。
+    的构造参数：已登录时变更 override，点「登录 / 授权」会先登出清除旧凭据，再以新 policy
+    重建实例并重新走 authorize；override 与默认值合并后随 authorize 扩展参数发给网关，由用户在
+    WebUI 确认页确认。网关只把这次传的 policy 用作<strong>新建 cid 的初始策略</strong>；已登记的
+    cid 沿用已保存的策略（要改请到网关账户设置里改），此时 policy.get() 可能与下方预览不同。
+    要演示覆盖，请使用一个尚未创建过的 cid。
   </p>
   <div class="row" style="align-items: flex-start; margin-top: 8px;">
     <div style="flex: 1; min-width: 240px;">
@@ -121,13 +133,16 @@
       <pre style="margin: 0;">{JSON.stringify(client.retentionOverride, null, 2)}</pre>
     </div>
     <div style="flex: 1; min-width: 240px;">
-      <p class="muted" style="margin: 0 0 4px;">与 DEFAULT_POLICY 浅合并后的完整 retention（预览）：</p>
+      <p class="muted" style="margin: 0 0 4px;">
+        与 DEFAULT_POLICY 浅合并后的完整 retention（请求的新建 cid 初始策略预览）：
+      </p>
       <pre style="margin: 0;">{JSON.stringify(mergedRetention, null, 2)}</pre>
     </div>
   </div>
   {#if client.sync && client.policyOverrideChanged()}
     <p style="color: var(--err); margin: 8px 0 0;">
-      当前实例构造后 override 已变更 — 重新点「登录 / 授权」将以新 policy 重建实例。
+      当前实例构造后 override 已变更 — 重新点「登录 / 授权」会先退出当前登录，再以新 policy
+      重建实例并重新授权（仅对新建 cid 生效）。
     </p>
   {/if}
 </section>
