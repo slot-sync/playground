@@ -1,9 +1,8 @@
 <script lang="ts">
-  import type { Policy, SlotSync } from '@slot-sync/slotsyncjs';
+  import { createSlotSync, type Policy, type SlotSync } from '@slot-sync/slotsyncjs';
   import { client } from '../lib/client.svelte';
   import { describeError, log } from '../lib/log';
   import {
-    buildPolicyEditUrl,
     canonicalPolicy,
     parseRetentionDraft,
   } from '../lib/policy';
@@ -37,14 +36,6 @@
       parsed.policy !== null &&
       JSON.stringify(parsed.policy) !== loadedJson,
   );
-  const editUrl = $derived.by(() => {
-    if (!dirty || !parsed.policy) return null;
-    try {
-      return buildPolicyEditUrl(client.gatewayUrl, client.cid, parsed.policy);
-    } catch {
-      return null;
-    }
-  });
 
   function applyPolicy(policy: Policy): void {
     const normalized = canonicalPolicy(policy);
@@ -98,9 +89,23 @@
   });
 
   function openWebUi(): void {
-    if (!editUrl) return;
-    log('op', `打开 WebUI 策略覆盖页（cid=${client.cid}）`);
-    window.open(editUrl, '_blank', 'noopener,noreferrer');
+    if (!dirty || !parsed.policy) return;
+    try {
+      // 临时实例只为借 SDK 的 policy.editUrl() 生成预填链接：把草稿作为构造参数
+      // policy 传入，合并产物即草稿本身。不调用 login/subscribe —— 无网络、无写入
+      // （仅读一次本地 token 存储）；实例用完即弃。
+      const tmp = createSlotSync({
+        gatewayUrl: client.gatewayUrl,
+        cid: client.cid,
+        redirectUri: new URL('.', window.location.href).href,
+        policy: { retention: parsed.policy.retention },
+      });
+      const url = tmp.policy.editUrl();
+      log('op', `打开 WebUI 策略覆盖页（cid=${client.cid}，预填参数由 SDK policy.editUrl() 生成）`);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      log('err', `生成预填链接: ${describeError(error)}`);
+    }
   }
 </script>
 
@@ -177,7 +182,7 @@
           : '（修正字段后生成）'}</pre>
     </div>
     <div class="row" style="align-items: center; margin-top: 10px;">
-      <button onclick={openWebUi} disabled={!editUrl}>打开 WebUI 策略覆盖页面 ↗</button>
+      <button onclick={openWebUi} disabled={!dirty}>打开 WebUI 策略覆盖页面 ↗</button>
       <span class="muted">
         {#if errors.length > 0}
           修正字段后可生成预填链接。

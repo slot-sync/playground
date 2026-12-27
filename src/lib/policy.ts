@@ -123,33 +123,3 @@ export function parseRetentionDraft(draft: RetentionDraft): ParsedRetentionDraft
   };
 }
 
-/** 与 OAuth authorize 的 policy 扩展参数同一编码：base64url(JSON)，不带 padding。 */
-export function encodePolicyPayload(policy: Policy): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(canonicalPolicy(policy)));
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-/**
- * 生成网关 WebUI 的「策略覆盖」页面预填链接（格式与 slot-sync/slotsync#88 合并的实现一致）：
- * `/dashboard?tab=spaces&cid=<cid>&policy=<base64url(JSON)>`。
- * 链接只预填编辑表单，不会写入策略；用户仍需在 WebUI 核对并保存。
- * 不从 SDK 的 `SlotSync.policy.editUrl()` 取链接：它编码的是实例构造时合并的
- * 配置，而本面板要编码的是登录后读取、再由用户编辑的任意草稿。
- */
-export function buildPolicyEditUrl(
-  gatewayUrl: string,
-  cid: string,
-  policy: Policy,
-  pageOrigin: string = window.location.origin,
-): string {
-  const base = new URL(gatewayUrl || pageOrigin, pageOrigin).toString().replace(/\/+$/, '');
-  const url = new URL(`${base}/dashboard`);
-  url.searchParams.set('tab', 'spaces');
-  url.searchParams.set('cid', cid);
-  url.searchParams.set('policy', encodePolicyPayload(policy));
-  return url.toString();
-}
