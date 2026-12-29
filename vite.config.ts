@@ -6,7 +6,10 @@ import { defineConfig } from 'vite';
 function commitSha(): string {
   try {
     const sha = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
-    const dirty = execSync('git status --porcelain', { encoding: 'utf8' }).trim().length > 0;
+    // 只看已跟踪文件的改动；忽略未跟踪文件（CI/Vercel 构建环境会生成 .vercel 等目录，
+    // 本机也会有 .openclaw/ 等工具目录，不应把构建标成 -dirty）。
+    const dirty =
+      execSync('git status --porcelain --untracked-files=no', { encoding: 'utf8' }).trim().length > 0;
     return dirty ? `${sha}-dirty` : sha;
   } catch {
     return 'unknown';

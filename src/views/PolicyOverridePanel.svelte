@@ -88,21 +88,26 @@
     void loadCurrent();
   });
 
-  function openWebUi(): void {
-    if (!dirty || !parsed.policy) return;
+  // 预填链接用真正的 <a href> 打开：不用 window.open —— Safari 会把点击处理器里的
+  // window.open 当弹窗拦截（录制复现：日志有 OP，但新标签页不出现）。
+  const editUrl = $derived.by(() => {
+    if (!dirty || !parsed.policy) return null;
     try {
       // 无状态纯函数（SDK 顶层导出）：显式传 gatewayUrl/cid/policy，不需要实例；
       // gatewayUrl 先按页面 origin 解析成绝对地址（与 SDK 构造实例时的解析口径一致）。
-      const url = policyEditUrl({
+      return policyEditUrl({
         gatewayUrl: new URL(client.gatewayUrl, window.location.origin).toString(),
         cid: client.cid,
         policy: parsed.policy,
       });
-      log('op', `打开 WebUI 策略覆盖页（cid=${client.cid}，预填参数由 SDK policyEditUrl() 生成）`);
-      window.open(url, '_blank', 'noopener,noreferrer');
-    } catch (error) {
-      log('err', `生成预填链接: ${describeError(error)}`);
+    } catch {
+      return null;
     }
+  });
+
+  function logOpenWebUi(): void {
+    if (!editUrl) return;
+    log('op', `打开 WebUI 策略覆盖页（cid=${client.cid}，预填参数由 SDK policyEditUrl() 生成）`);
   }
 </script>
 
@@ -179,7 +184,19 @@
           : '（修正字段后生成）'}</pre>
     </div>
     <div class="row" style="align-items: center; margin-top: 10px;">
-      <button onclick={openWebUi} disabled={!dirty}>打开 WebUI 策略覆盖页面 ↗</button>
+      {#if editUrl}
+        <a
+          class="button-link"
+          href={editUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onclick={logOpenWebUi}
+        >
+          打开 WebUI 策略覆盖页面 ↗
+        </a>
+      {:else}
+        <button disabled>打开 WebUI 策略覆盖页面 ↗</button>
+      {/if}
       <span class="muted">
         {#if errors.length > 0}
           修正字段后可生成预填链接。
