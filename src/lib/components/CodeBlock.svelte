@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getHighlighter } from '../shiki';
+  import { highlighter } from '../shiki.svelte';
   import { cn } from '../utils';
 
   let {
@@ -8,10 +8,11 @@
     class: klass = '',
   }: { code: string; lang?: 'json' | 'typescript' | 'text'; class?: string } = $props();
 
+  // 语法高亮是异步就绪的：ready 之前先渲染纯文本 pre，就绪后自动重渲染。
   const html = $derived.by(() => {
-    const highlighter = getHighlighter();
-    if (!highlighter || lang === 'text') return null;
-    return highlighter.codeToHtml(code, {
+    const instance = highlighter.instance;
+    if (!instance || lang === 'text') return null;
+    return instance.codeToHtml(code, {
       lang,
       themes: { light: 'github-light', dark: 'github-dark' },
       defaultColor: 'light',

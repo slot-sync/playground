@@ -3,7 +3,7 @@ import App from './App.svelte';
 import './app.css';
 import { client } from './lib/client.svelte';
 import { logs } from './lib/log.svelte';
-import { initHighlighter } from './lib/shiki';
+import { initHighlighter } from './lib/shiki.svelte';
 import { theme } from './lib/theme.svelte';
 import { workbench } from './lib/workbench.svelte';
 
@@ -17,9 +17,6 @@ if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__playgroundDev = { client, workbench, logs, theme };
 }
 
-// Shiki 语言包较大：先加载再做首屏渲染，避免代码块先闪一下纯文本。
-void initHighlighter()
-  .catch(() => undefined)
-  .then(() => {
-    mount(App, { target });
-  });
+// shiki 单独成块、异步加载：先挂载页面，高亮就绪后代码块自动重渲染。
+void initHighlighter().catch(() => undefined);
+mount(App, { target });

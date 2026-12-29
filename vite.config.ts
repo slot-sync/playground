@@ -40,6 +40,22 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        // 重依赖各自成块：shiki / CodeMirror 本身是动态 import，这里再按库切分便于长缓存。
+        codeSplitting: {
+          groups: [
+            { name: 'sdk', test: /node_modules[\\/](@slot-sync|zstd-codec)[\\/]/ },
+            { name: 'shiki', test: /node_modules[\\/](shiki|@shikijs)[\\/]/ },
+            { name: 'codemirror', test: /node_modules[\\/](@codemirror|@lezer)[\\/]/ },
+            {
+              name: 'ui-vendor',
+              test: /node_modules[\\/](@lucide[\\/]svelte|bits-ui|clsx|tailwind-merge|svelte)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   },
   server: {
     port: 5174,
