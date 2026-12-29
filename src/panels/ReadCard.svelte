@@ -75,6 +75,7 @@
         autocomplete="off"
         autocapitalize="off"
       />
+      <p class="text-[11.5px] text-muted-foreground">sid 是单个路径段，不要含 / ? # % 等 URL 保留字符</p>
     </div>
 
     <div class="overflow-hidden rounded-[8px] border border-code-border bg-code-bg">

@@ -13,16 +13,9 @@
 <header class="sticky top-0 z-40 border-b border-border bg-[var(--topbar-bg)] backdrop-blur">
   <div class="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-6">
     <div class="flex min-w-0 items-center gap-2.5">
-      <span class="relative inline-flex size-7 shrink-0" aria-hidden="true">
+      <span class="inline-flex size-7 shrink-0" aria-hidden="true">
         <img class="size-7 dark:hidden" src={logoLight} alt="" />
         <img class="hidden size-7 dark:block" src={logoDark} alt="" />
-        <span
-          class="absolute -right-1 -bottom-1 inline-flex size-3.5 items-center justify-center rounded-[4px] bg-primary text-primary-foreground ring-2 ring-[var(--topbar-bg)]"
-        >
-          <svg viewBox="0 0 24 24" class="size-2.5 fill-current" aria-hidden="true">
-            <path d="M8 5v14l11-7z" />
-          </svg>
-        </span>
       </span>
       <h1 class="truncate text-[15px] font-semibold tracking-tight">SlotSync Playground</h1>
       <span class="hidden font-mono text-[11px] text-muted-foreground sm:inline">build {__COMMIT_SHA__}</span>
