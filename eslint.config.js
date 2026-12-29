@@ -18,6 +18,7 @@ export default tseslint.config(
         ...globals.browser,
         // vite.config.ts 的 define 在构建时注入
         __COMMIT_SHA__: 'readonly',
+        __SDK_VERSION__: 'readonly',
       },
     },
   },

@@ -1,5 +1,5 @@
-import { createSlotSync, type SlotSync } from '@slot-sync/slotsyncjs';
-import { describeError, log } from './log';
+import { createSlotSync, type SlotSync, type SlotSyncEventName } from '@slot-sync/slotsyncjs';
+import { describeError, note, track } from './log.svelte';
 import { sanitizeRetentionOverride, type RetentionOverride } from './policy';
 
 const CONFIG_KEY = 'slotsync.playground.config';
@@ -43,6 +43,22 @@ function loadConfig(): PlaygroundConfig {
   };
 }
 
+const SDK_EVENTS: readonly SlotSyncEventName[] = [
+  'offline',
+  'online',
+  'scope-denied',
+  'cid-deleted',
+  'auth-expired',
+];
+
+const EVENT_COPY: Record<SlotSyncEventName, { status: string; summary: string }> = {
+  offline: { status: 'OFFLINE', summary: '浏览器离线，后续读走本地缓存 / 条件写重试' },
+  online: { status: 'ONLINE', summary: '浏览器恢复在线' },
+  'scope-denied': { status: '403', summary: '令牌有效但没有该 cid 的 scope' },
+  'cid-deleted': { status: '404', summary: 'cid 已在网关侧删除，需要重新授权' },
+  'auth-expired': { status: '401', summary: 'refresh 被拒，token 与值缓存已清空' },
+};
+
 /** 全站单实例状态：连接配置 + SDK 实例 + 认证状态。 */
 class ClientState {
   gatewayUrl = $state(loadConfig().gatewayUrl);
@@ -67,19 +83,27 @@ class ClientState {
     return this.constructedOverrideJson !== this.overrideJson();
   }
 
+  private persist(): void {
+    try {
+      localStorage.setItem(
+        CONFIG_KEY,
+        JSON.stringify({
+          gatewayUrl: this.gatewayUrl,
+          cid: this.cid,
+          retentionOverride: this.retentionOverride,
+          cacheMaxEntries: this.cacheMaxEntries,
+          cacheMaxBytes: this.cacheMaxBytes,
+        }),
+      );
+    } catch {
+      // localStorage 不可用（隐私模式）时只影响持久化，不影响当前会话
+    }
+  }
+
   /** 用当前配置构造 SDK 实例；redirectUri 固定为站点根路径。 */
   connect(): void {
-    localStorage.setItem(
-      CONFIG_KEY,
-      JSON.stringify({
-        gatewayUrl: this.gatewayUrl,
-        cid: this.cid,
-        retentionOverride: this.retentionOverride,
-        cacheMaxEntries: this.cacheMaxEntries,
-        cacheMaxBytes: this.cacheMaxBytes,
-      }),
-    );
-    this.disconnect();
+    this.persist();
+    this.dropInstance();
     const hasOverride = Object.keys(this.retentionOverride).length > 0;
     const sync = createSlotSync({
       gatewayUrl: this.gatewayUrl,
@@ -94,9 +118,16 @@ class ClientState {
         maxBytes: this.cacheMaxBytes ?? undefined,
       },
     });
-    for (const event of ['offline', 'online', 'scope-denied', 'cid-deleted', 'auth-expired'] as const) {
+    for (const event of SDK_EVENTS) {
       sync.on(event, (payload) => {
-        log('event', payload ? `${event}: ${describeError(payload)}` : event);
+        const copy = EVENT_COPY[event];
+        note({
+          type: 'event',
+          method: event,
+          status: copy.status,
+          ok: event === 'offline' || event === 'online',
+          summary: payload ? `${copy.summary}：${describeError(payload)}` : copy.summary,
+        });
         if (event === 'auth-expired' || event === 'cid-deleted') {
           this.status = sync.auth.status;
         }
@@ -105,16 +136,25 @@ class ClientState {
     this.sync = sync;
     this.status = sync.auth.status;
     this.constructedOverrideJson = this.overrideJson();
-    const cacheDesc =
-      this.cacheMaxEntries === null && this.cacheMaxBytes === null
-        ? 'default'
-        : `maxEntries=${this.cacheMaxEntries ?? 'default'}, maxBytes=${this.cacheMaxBytes ?? 'default'}`;
-    log(
-      'op',
-      `createSlotSync(gateway=${this.gatewayUrl}, cid=${this.cid}, policy=${
-        hasOverride ? JSON.stringify({ retention: this.retentionOverride }) : '(SDK 默认值)'
-      }, cache={${cacheDesc}})`,
-    );
+    note({
+      type: 'op',
+      method: 'createSlotSync',
+      status: 'OK',
+      summary: `gateway=${this.gatewayUrl} cid=${this.cid} policy=${
+        hasOverride ? JSON.stringify({ retention: this.retentionOverride }) : '默认'
+      } cache=${
+        this.cacheMaxEntries === null && this.cacheMaxBytes === null
+          ? '默认'
+          : `maxEntries=${this.cacheMaxEntries ?? '默认'}, maxBytes=${this.cacheMaxBytes ?? '默认'}`
+      }`,
+      request: {
+        gatewayUrl: this.gatewayUrl,
+        cid: this.cid,
+        policy: hasOverride ? { retention: this.retentionOverride } : undefined,
+        cache: { maxEntries: this.cacheMaxEntries, maxBytes: this.cacheMaxBytes },
+        redirectUri: new URL('.', window.location.href).href,
+      },
+    });
 
     // OAuth 回调（?code&state 或 ?error）由 SDK 构造时异步换 token：
     // 等它完成再读状态（login() 在回调 URL 上只 await ready，不会重新跳转）。
@@ -127,21 +167,43 @@ class ClientState {
   private async resumeCallback(sync: SlotSync): Promise<void> {
     this.busy = true;
     try {
-      log('op', 'OAuth 回调：等待 SDK 换 token');
+      note({ type: 'op', method: '回调', status: 'PENDING', summary: 'OAuth 回调：等待 SDK 换 token' });
       await sync.auth.login();
       this.status = sync.auth.status;
-      log('ok', `回调完成，status=${this.status}`);
+      note({
+        type: 'op',
+        method: 'auth.login',
+        status: 'OK',
+        summary: `回调换 token 完成，status=${this.status}`,
+      });
     } catch (error) {
       this.status = sync.auth.status;
-      log('err', `回调换 token: ${describeError(error)}`);
+      note({
+        type: 'error',
+        method: 'auth.login',
+        status: 'ERROR',
+        ok: false,
+        summary: `回调换 token 失败：${describeError(error)}`,
+      });
     } finally {
       this.busy = false;
     }
   }
 
+  /** 丢弃当前 SDK 实例（不登出、不清 token）：页面回到未连接视图。 */
   disconnect(): void {
     this.sync = null;
     this.status = 'anonymous';
+  }
+
+  private dropInstance(): void {
+    this.sync = null;
+  }
+
+  /** 「重新连接」：回到连接视图，保留网关/应用草稿。 */
+  reconnect(): void {
+    this.disconnect();
+    note({ type: 'op', method: 'reconnect', status: 'OK', summary: '回到连接表单（当前实例已丢弃，token 保留）' });
   }
 
   async login(): Promise<void> {
@@ -158,12 +220,18 @@ class ClientState {
         sync = this.sync;
         if (!sync) return;
       }
-      log('op', 'auth.login() — 动态注册（首次）→ authorize 跳转');
-      await sync.auth.login();
-      this.status = sync.auth.status;
-      log('ok', `auth.login() 完成，status=${this.status}`);
-    } catch (error) {
-      log('err', `auth.login(): ${describeError(error)}`);
+      const active = this.sync;
+      if (!active) return;
+      await track({
+        method: 'auth.login',
+        request: { gatewayUrl: this.gatewayUrl, cid: this.cid },
+        run: () => active.auth.login(),
+        summary: () => `登录完成（status=${this.status}）`,
+        response: () => ({ status: this.sync?.auth.status ?? 'anonymous' }),
+      });
+      this.status = this.sync?.auth.status ?? 'anonymous';
+    } catch {
+      // track 已记录错误行；这里只同步界面状态
       if (this.sync) this.status = this.sync.auth.status;
     } finally {
       this.busy = false;
@@ -171,13 +239,18 @@ class ClientState {
   }
 
   async logout(): Promise<void> {
-    if (!this.sync) return;
+    const sync = this.sync;
+    if (!sync) return;
     try {
-      await this.sync.auth.logout();
-      this.status = this.sync.auth.status;
-      log('ok', 'auth.logout() 完成（动态注册记录保留）');
-    } catch (error) {
-      log('err', `auth.logout(): ${describeError(error)}`);
+      await track({
+        method: 'auth.logout',
+        run: () => sync.auth.logout(),
+        summary: '已登出（动态注册记录保留）',
+        response: () => ({ status: sync.auth.status }),
+      });
+      this.status = sync.auth.status;
+    } catch {
+      // track 已记录错误行
     }
   }
 }

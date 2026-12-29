@@ -1,75 +1,78 @@
 <script lang="ts">
-  import ConnectionPanel from './views/ConnectionPanel.svelte';
-  import SlotsPanel from './views/SlotsPanel.svelte';
-  import ValuePanel from './views/ValuePanel.svelte';
-  import SubscribePanel from './views/SubscribePanel.svelte';
-  import ConcurrencyPanel from './views/ConcurrencyPanel.svelte';
-  import CachePanel from './views/CachePanel.svelte';
-  import PolicyPanel from './views/PolicyPanel.svelte';
-  import PolicyOverridePanel from './views/PolicyOverridePanel.svelte';
-  import PolicyMergePanel from './views/PolicyMergePanel.svelte';
-  import LogPanel from './views/LogPanel.svelte';
+  import { Tabs } from 'bits-ui';
+  import ConnBar from './lib/components/ConnBar.svelte';
+  import ConnectView from './lib/components/ConnectView.svelte';
+  import LogPanel from './lib/components/LogPanel.svelte';
+  import Topbar from './lib/components/Topbar.svelte';
+  import ApiCoveragePanel from './panels/ApiCoveragePanel.svelte';
+  import CachePanel from './panels/CachePanel.svelte';
+  import ConcurrencyPanel from './panels/ConcurrencyPanel.svelte';
+  import PolicyPanel from './panels/PolicyPanel.svelte';
+  import SlotsPanel from './panels/SlotsPanel.svelte';
+  import SubscribePanel from './panels/SubscribePanel.svelte';
+  import WorkbenchPanel from './panels/WorkbenchPanel.svelte';
   import { client } from './lib/client.svelte';
 
   // 页面加载即按持久化配置构造实例：OAuth 回跳（?code&state）由 SDK 构造时消费。
   client.connect();
 
   const tabs = [
-    { id: 'value', label: '单 slot 读写' },
+    { id: 'workbench', label: '工作台（读写）' },
     { id: 'subscribe', label: '订阅' },
-    { id: 'concurrency', label: '并发写实验' },
-    { id: 'cache', label: '缓存契约' },
+    { id: 'concurrency', label: '并发写' },
+    { id: 'cache', label: '缓存' },
     { id: 'slots', label: 'slot 列表' },
     { id: 'policy', label: '策略' },
+    { id: 'api', label: 'API 覆盖' },
   ] as const;
   type TabId = (typeof tabs)[number]['id'];
-  let activeTab = $state<TabId>('value');
+  let active = $state<TabId>('workbench');
+
+  const tabTrigger =
+    'relative inline-flex h-9 shrink-0 items-center px-2.5 text-[13px] whitespace-nowrap text-muted-foreground transition-colors outline-none after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-primary after:opacity-0 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/25 data-[state=active]:text-foreground data-[state=active]:after:opacity-100';
 </script>
 
-<main>
-  <header class="row" style="justify-content: space-between;">
-    <h1>SlotSync Playground</h1>
-    <span class="muted">独立静态站点 · 只经 slotsyncjs SDK 打网关 · build <code>{__COMMIT_SHA__}</code></span>
-  </header>
+<div class="flex min-h-screen flex-col">
+  <Topbar />
 
-  <ConnectionPanel />
-  <div class="workspace {client.status !== 'authenticated' ? 'anonymous' : ''}">
-    <div class="workspace-main">
-      {#if client.status === 'authenticated'}
-        <nav class="tabs" aria-label="实验面板">
+  <main class="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-16 sm:px-6">
+    {#if client.status === 'authenticated'}
+      <div class="pt-4">
+        <ConnBar />
+      </div>
+
+      <Tabs.Root
+        value={active}
+        onValueChange={(value) => (active = value as TabId)}
+        class="mt-3 flex flex-col"
+      >
+        <Tabs.List class="scroll-thin flex items-center gap-1 overflow-x-auto border-b border-border">
           {#each tabs as tab (tab.id)}
-            <button
-              type="button"
-              class="tab {activeTab === tab.id ? 'active' : ''}"
-              aria-pressed={activeTab === tab.id}
-              onclick={() => (activeTab = tab.id)}
-            >
-              {tab.label}
-            </button>
+            <Tabs.Trigger value={tab.id} class={tabTrigger}>{tab.label}</Tabs.Trigger>
           {/each}
-        </nav>
-        <!-- 全部面板保持挂载，只隐藏非当前标签页：切换时订阅、草稿和运行中的实验都不会丢。 -->
-        <div class="tabpanel" hidden={activeTab !== 'value'}><ValuePanel /></div>
-        <div class="tabpanel" hidden={activeTab !== 'subscribe'}><SubscribePanel /></div>
-        <div class="tabpanel" hidden={activeTab !== 'concurrency'}><ConcurrencyPanel /></div>
-        <div class="tabpanel" hidden={activeTab !== 'cache'}><CachePanel /></div>
-        <div class="tabpanel" hidden={activeTab !== 'slots'}><SlotsPanel /></div>
-        <div class="tabpanel" hidden={activeTab !== 'policy'}>
-          <PolicyMergePanel />
-          <PolicyOverridePanel />
-          <PolicyPanel />
+        </Tabs.List>
+
+        <!-- 全部面板保持挂载（bits-ui 只给非当前页加 hidden）：切换时订阅、草稿和运行中的实验都不会丢。 -->
+        <div class="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div class="min-w-0">
+            <Tabs.Content value="workbench"><WorkbenchPanel /></Tabs.Content>
+            <Tabs.Content value="subscribe"><SubscribePanel /></Tabs.Content>
+            <Tabs.Content value="concurrency"><ConcurrencyPanel /></Tabs.Content>
+            <Tabs.Content value="cache"><CachePanel /></Tabs.Content>
+            <Tabs.Content value="slots"><SlotsPanel /></Tabs.Content>
+            <Tabs.Content value="policy"><PolicyPanel /></Tabs.Content>
+            <Tabs.Content value="api"><ApiCoveragePanel /></Tabs.Content>
+          </div>
+
+          <aside class="min-w-0 lg:sticky lg:top-[72px]" aria-label="操作日志">
+            <LogPanel />
+          </aside>
         </div>
-      {:else}
-        <PolicyMergePanel />
-        <section class="panel">
-          <p class="muted" style="margin: 0;">
-            登录后显示实验标签页；日志始终可见。上方「策略覆盖 · 合并流」可在登录前填写（仅新建 cid）。
-          </p>
-        </section>
-      {/if}
-    </div>
-    <aside class="log-dock" aria-label="操作日志">
-      <LogPanel />
-    </aside>
-  </div>
-</main>
+      </Tabs.Root>
+    {:else}
+      <div class="pt-10 sm:pt-16">
+        <ConnectView />
+      </div>
+    {/if}
+  </main>
+</div>

@@ -1,5 +1,7 @@
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 /** 构建时烧录 commit SHA（工作树不干净时加 -dirty 后缀），供页面核对构建版本。 */
@@ -16,11 +18,24 @@ function commitSha(): string {
   }
 }
 
+/** 构建时烧录 SDK 版本，页面的代码示例卡直接显示，避免手抄版本号。 */
+function sdkVersion(): string {
+  try {
+    const pkg = JSON.parse(
+      readFileSync('node_modules/@slot-sync/slotsyncjs/package.json', 'utf8'),
+    ) as { version?: string };
+    return pkg.version ?? 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), tailwindcss()],
   base: './',
   define: {
     __COMMIT_SHA__: JSON.stringify(commitSha()),
+    __SDK_VERSION__: JSON.stringify(sdkVersion()),
   },
   build: {
     outDir: 'dist',
