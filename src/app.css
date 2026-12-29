@@ -108,6 +108,17 @@ button:disabled {
   cursor: not-allowed;
 }
 
+a.button-link {
+  display: inline-block;
+  font: inherit;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 6px;
+  padding: 6px 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
 code,
 pre {
   font-family: var(--mono);

@@ -19,7 +19,10 @@
 </script>
 
 <section class="panel">
-  <h2>策略（数据面只读；修改仅限用户经网关 WebUI）</h2>
+  <h2>策略（只读）</h2>
+  <p class="muted" style="margin: 0 0 8px;">
+    policy.get() 返回当前生效策略；修改走上方的两个流程。
+  </p>
   <button onclick={fetchPolicy}>policy.get()</button>
   {#if policyJson}
     <pre style="margin: 10px 0 0;">{policyJson}</pre>
