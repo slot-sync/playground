@@ -30,7 +30,7 @@
     total: number;
   }
 
-  let sid = $state('counter');
+  let sid = $state('demo');
   let writers = $state(5);
   let rounds = $state(3);
   let running = $state(false);
