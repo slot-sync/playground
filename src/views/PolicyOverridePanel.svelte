@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createSlotSync, type Policy, type SlotSync } from '@slot-sync/slotsyncjs';
+  import { policyEditUrl, type Policy, type SlotSync } from '@slot-sync/slotsyncjs';
   import { client } from '../lib/client.svelte';
   import { describeError, log } from '../lib/log';
   import {
@@ -91,17 +91,14 @@
   function openWebUi(): void {
     if (!dirty || !parsed.policy) return;
     try {
-      // 临时实例只为借 SDK 的 policy.editUrl() 生成预填链接：把草稿作为构造参数
-      // policy 传入，合并产物即草稿本身。不调用 login/subscribe —— 无网络、无写入
-      // （仅读一次本地 token 存储）；实例用完即弃。
-      const tmp = createSlotSync({
-        gatewayUrl: client.gatewayUrl,
+      // 无状态纯函数（SDK 顶层导出）：显式传 gatewayUrl/cid/policy，不需要实例；
+      // gatewayUrl 先按页面 origin 解析成绝对地址（与 SDK 构造实例时的解析口径一致）。
+      const url = policyEditUrl({
+        gatewayUrl: new URL(client.gatewayUrl, window.location.origin).toString(),
         cid: client.cid,
-        redirectUri: new URL('.', window.location.href).href,
-        policy: { retention: parsed.policy.retention },
+        policy: parsed.policy,
       });
-      const url = tmp.policy.editUrl();
-      log('op', `打开 WebUI 策略覆盖页（cid=${client.cid}，预填参数由 SDK policy.editUrl() 生成）`);
+      log('op', `打开 WebUI 策略覆盖页（cid=${client.cid}，预填参数由 SDK policyEditUrl() 生成）`);
       window.open(url, '_blank', 'noopener,noreferrer');
     } catch (error) {
       log('err', `生成预填链接: ${describeError(error)}`);

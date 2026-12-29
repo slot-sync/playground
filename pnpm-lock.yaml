@@ -176,8 +176,8 @@ importers:
   .:
     dependencies:
       '@slot-sync/slotsyncjs':
-        specifier: 1.0.0-next.4.1
-        version: 1.0.0-next.4.1
+        specifier: 1.0.0-next.7.1
+        version: 1.0.0-next.7.1
     devDependencies:
       '@eslint/js':
         specifier: ^9.9.0
@@ -485,8 +485,8 @@ packages:
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
     engines: {node: '>=10'}
 
-  '@slot-sync/slotsyncjs@1.0.0-next.4.1':
-    resolution: {integrity: sha512-E4lcUB2fnsaqBZcuUrFDFHwxiKryvoNM1yZe6RWPEVwAtj7DQkhV194+2w5k2M/ZQHq6z/7/MyQW76KS6oEbxw==}
+  '@slot-sync/slotsyncjs@1.0.0-next.7.1':
+    resolution: {integrity: sha512-DjpUg83icA2wEvlRgoq0EGyrUdMZ6Q4Kk0qatSK3HxLj2sebPl+CKpTZYMRegshcOzIO0sGa0mNqwYLI8yLGJg==}
 
   '@sveltejs/acorn-typescript@1.0.13':
     resolution: {integrity: sha512-wgKggnhZVL9Bfx1OaKKTrYY9BFRk6C8UAkQNUcIv1+llzYrIqy+RZm5HPKzn0NpEBvTVhTqB4kQyllZywsRBRQ==}
@@ -2297,7 +2297,7 @@ snapshots:
 
   '@sindresorhus/is@4.6.0': {}
 
-  '@slot-sync/slotsyncjs@1.0.0-next.4.1':
+  '@slot-sync/slotsyncjs@1.0.0-next.7.1':
     dependencies:
       zstd-codec: 0.1.5
 
